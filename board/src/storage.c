@@ -63,6 +63,7 @@ void storage_init(sirfa_store_t *store)
     const bool key_ok = device_key_init();
     store->ctx = NULL;
     store->slots = (flash_ok && key_ok) ? PROFILE_SECTORS : 0U;
+    store->changes = 0;
     store->read = slot_read;
     store->write = slot_write;
     store->erase = slot_erase;

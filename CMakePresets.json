@@ -16,6 +16,13 @@
       "cacheVariables": { "SIRFA_SANITIZE": "ON" }
     },
     {
+      "name": "screen",
+      "displayName": "PC: tests and pictures of the screen",
+      "inherits": "pc",
+      "binaryDir": "${sourceDir}/build/screen",
+      "cacheVariables": { "SIRFA_SCREEN": "ON" }
+    },
+    {
       "name": "board",
       "displayName": "Board: firmware for the STM32H7B3",
       "generator": "Ninja",
@@ -34,11 +41,13 @@
   "buildPresets": [
     { "name": "pc", "configurePreset": "pc" },
     { "name": "pc-sanitize", "configurePreset": "pc-sanitize" },
+    { "name": "screen", "configurePreset": "screen" },
     { "name": "board", "configurePreset": "board" },
     { "name": "board-debug", "configurePreset": "board-debug" }
   ],
   "testPresets": [
     { "name": "pc", "configurePreset": "pc", "output": { "outputOnFailure": true } },
-    { "name": "pc-sanitize", "configurePreset": "pc-sanitize", "output": { "outputOnFailure": true } }
+    { "name": "pc-sanitize", "configurePreset": "pc-sanitize", "output": { "outputOnFailure": true } },
+    { "name": "screen", "configurePreset": "screen", "output": { "outputOnFailure": true } }
   ]
 }

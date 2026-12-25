@@ -7,7 +7,10 @@ The folder `board` runs the measurement logic of `core` on the SIRFA_MB board (r
 ## Organization
 
 ```
-main.c                        start, watchdog; the screen will run here
+main.c                        start, watchdog, main loop
+├─ screen.c                  joins the screen of `ui` to the module
+│  ├─ display.c              LTDC, image and backlight
+│  └─ touch.c                GT911
 └─ measure.c                  timer interrupt: runs everything below
    ├─ console, reader (core)  protocol and measurements
    ├─ reader_hal.c            sirfa/hal.h for this board
@@ -28,7 +31,7 @@ There is no operating system. The program has two parts:
 | Part | Runs in | Does |
 |---|---|---|
 | Measurement | TIM6 interrupt, lowest priority | Supplies, USB, commands, sweeps, memory |
-| Main loop | `main()` | Screen (next version), feeds the watchdog |
+| Main loop | `main()` | Touch and screen, feeds the watchdog |
 
 After each turn, the measurement waits at least as long as the turn took. The main loop keeps half of the CPU, and STOP works while the reader compares profiles. The main loop takes `measure_lock()` before it touches anything of the measurement.
 
@@ -48,6 +51,7 @@ The 25 MHz oscillator feeds the three PLLs. `clock.c` has the values.
 | APB buses / their timers | 140 / 280 MHz |
 | ADC1 and ADC2 | 25 MHz |
 | USB | 48 MHz |
+| Pixels of the display | 25.3 MHz |
 | External flash | 70 MHz |
 | I2C1 | just below 400 kHz |
 | BOOST_SYNC | 1 MHz |
@@ -58,8 +62,8 @@ The 25 MHz oscillator feeds the three PLLs. `clock.c` has the values.
 |---|---|
 | Internal flash, 0x08000000 | Program |
 | Internal flash, last 8 kB (0x081FE000) | Key of the profiles |
-| DTCM, 128 kB | Stack |
-| AXI SRAM, 1 MB | Variables, heap (32 kB) and room for one image of the display (768 kB) |
+| DTCM, 128 kB | Stack, and the strip that LVGL draws (64 kB) |
+| AXI SRAM, 1 MB | Variables, heap (32 kB), memory of LVGL (64 kB) and one image of the display (768 kB) |
 | External flash, sectors 0 to 15999 | Profiles, one in each sector |
 | External flash, sectors 16382 and 16383 | Two copies of the settings |
 
@@ -82,7 +86,7 @@ The numbers of the USB device, VID 0xCAFE and PID 0x4001, come from the examples
 
 ## Libraries
 
-CMake downloads them at the versions fixed in `cmake/libraries.cmake`: the HAL driver and the device files of the STM32H7 (ST), CMSIS (Arm) and TinyUSB.
+CMake downloads them at the versions fixed in `board/CMakeLists.txt` and `ui/CMakeLists.txt`: the HAL driver and the device files of the STM32H7 (ST), CMSIS (Arm), TinyUSB and LVGL.
 
 ## First start
 
@@ -94,7 +98,8 @@ Use a current-limited supply. In this order:
 4. The ADF4371 locks on a manual tone. Check the frequency and level at the output.
 5. The external flash answers: `PROFILES` returns `slots=16000` (0 if the flash or the key failed), and a registered tag is still there after a power cycle.
 6. The detectors give stable readings. Compare them with a known power.
-7. Pull the DC jack during a sweep: the RF chain must turn off.
+7. The display shows Home without flicker or shifted lines, and the buttons answer where they are drawn. [screen.md](screen.md) has the values to confirm.
+8. Pull the DC jack during a sweep: the RF chain must turn off.
 
 These values are estimates and need a measurement:
 

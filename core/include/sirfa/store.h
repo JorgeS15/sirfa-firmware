@@ -33,6 +33,7 @@ typedef struct {
     bool (*write)(void *ctx, uint32_t slot, const uint8_t *data, size_t size);
     bool (*erase)(void *ctx, uint32_t slot);
     sirfa_cipher_t cipher;
+    uint32_t changes; /* grows when a slot is saved or deleted */
     uint8_t buffer[STORE_MAX_BYTES]; /* used by the functions below */
 } sirfa_store_t;
 

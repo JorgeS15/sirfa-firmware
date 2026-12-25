@@ -2,7 +2,9 @@
 
 Firmware of the SIRFA reader (System of Interrogation via RF for Authentication). It runs on the STM32H7B3 of the [SIRFA_MB board](https://github.com/JorgeS15/sirfa-hardware).
 
-This version has the measurement logic, the [serial protocol](docs/protocol.md) for the PC, the [encrypted memory](docs/storage.md) of the tag profiles, the [program of the board](docs/board.md) and a simulated reader that runs on a PC. The program of the board compiles but has not run on hardware yet, and it does not use the display yet.
+**[Try the simulator of the reader](https://jorges15.github.io/sirfa-firmware/)**, with the real screen and logic of the firmware, in the browser.
+
+This version has the measurement logic, the [serial protocol](docs/protocol.md) for the PC, the [encrypted memory](docs/storage.md) of the tag profiles, the [program of the board](docs/board.md) and a simulated reader that runs on a PC. The [touch screen](docs/screen.md) is the same on the board and in the simulator. The program of the board compiles but has not run on hardware yet.
 
 ## Build and test on a PC
 
@@ -42,15 +44,18 @@ The tags and the path between the antennas are invented to exercise the code. Th
 
 ## Simulator of the screen
 
-GitHub Pages has the version of the `main` branch: https://jorges15.github.io/sirfa-firmware/
+The [online version](https://jorges15.github.io/sirfa-firmware/) follows the `main` branch.
 
 To build it:
 
 ```
+mkdir -p build/web
 sim/web/build.sh build/web/index.html
 ```
 
-This needs clang and wasm-ld, on Linux. The result is one HTML file that opens in any browser. The logic is the firmware of `core`. The screen is drawn by `sim/web/page.html`, a prototype to choose the design before writing it for the STM32.
+This needs clang and wasm-ld, on Linux, and Internet access to download LVGL. The result is one HTML file that opens in any browser. The logic (`core`) and the drawing (`ui`) are those of the board.
+
+[docs/screen.md](docs/screen.md) explains how the screen is organized and tested.
 
 ## Folders
 
@@ -58,14 +63,15 @@ This needs clang and wasm-ld, on Linux. The result is one HTML file that opens i
 |---|---|
 | `core` | Measurement logic, without any access to the hardware |
 | `board` | Program of the STM32H7B3: drivers, interrupts and linker script |
-| `cmake` | Toolchain and versions of the libraries |
+| `ui` | Touch screen, in English and Portuguese |
+| `cmake` | Toolchain and download of the libraries |
 | `sim` | Simulated reader, with a virtual clock and checks of the power sequence |
 | `tests` | PC tests |
-| `tools` | `sirfa-sim` |
+| `tools` | `sirfa-sim`, and the script that makes the fonts |
 
 `core/include/sirfa/hal.h` lists everything that `core` needs from the hardware. The board and the simulated reader each provide it.
 
-`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag (one profile or all of them), manual tone, manual sweep and STOP. `console.h` puts the serial protocol on top of it. None of its functions block, so the main loop calls `console_poll()` and keeps updating the display.
+`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag (one profile or all of them), manual tone, manual sweep and STOP. `console.h` puts the serial protocol on top of it. None of its functions block.
 
 ## Limits of this version
 

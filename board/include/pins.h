@@ -64,4 +64,25 @@
 #define PINS_USB GPIOA, (GPIO_PIN_11 | GPIO_PIN_12)
 #define PIN_USB_SEL GPIOC, GPIO_PIN_12
 
+/* ---- Display ----
+ * RGB565: R3 to R7, G2 to G7 and B3 to B7. The alternate function is 14, except:
+ *   R3 PA15 (9), B3 PA8 (13), B5 PB5 (11), B7 PD2 (9) */
+#define PINS_LCD_A_AF14 GPIOA, (GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7)    /* R4, G2, VSYNC */
+#define PINS_LCD_B_AF14 GPIOB, (GPIO_PIN_8 | GPIO_PIN_10 | GPIO_PIN_11)  /* B6, G4, G5 */
+#define PINS_LCD_C_AF14 GPIOC, (GPIO_PIN_0 | GPIO_PIN_6 | GPIO_PIN_7)    /* R5, HSYNC, G6 */
+#define PINS_LCD_D_AF14 GPIOD, GPIO_PIN_3                                /* G7 */
+#define PINS_LCD_E_AF14                                                                   \
+    GPIOE, (GPIO_PIN_1 | GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13 | GPIO_PIN_14 |          \
+            GPIO_PIN_15) /* R6, G3, B4, DE, CLK, R7 */
+#define PIN_LCD_R3 GPIOA, GPIO_PIN_15
+#define PIN_LCD_B3 GPIOA, GPIO_PIN_8
+#define PIN_LCD_B5 GPIOB, GPIO_PIN_5
+#define PIN_LCD_B7 GPIOD, GPIO_PIN_2
+#define PIN_LCD_BL GPIOE, GPIO_PIN_5 /* TIM15_CH1, AF4; more time high, less light */
+#define PIN_LCD_DISP GPIOD, GPIO_PIN_4 /* high turns the backlight on */
+
+/* ---- Touch ---- */
+#define PIN_TP_RST GPIOD, GPIO_PIN_5
+#define PIN_TP_INT GPIOD, GPIO_PIN_6
+
 #endif

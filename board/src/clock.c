@@ -3,7 +3,7 @@
  *   PLL1  25 / 5 x 112 = 560 MHz   P/2  = 280 MHz  CPU, AXI and AHB
  *   PLL2  25 / 5 x 80  = 400 MHz   P/16 = 25 MHz   ADC1 and ADC2
  *   PLL3  25 / 5 x 96  = 480 MHz   Q/10 = 48 MHz   USB
- *                                  R    = pixel clock of the display
+ *                                  R/19 = 25.3 MHz  pixel clock of the display
  *   HSI48                                          random numbers
  *
  * The four APB buses run at 140 MHz and their timers at 280 MHz. */
@@ -72,7 +72,7 @@ static void peripheral_clocks(void)
                  .PLL3N = 96,
                  .PLL3P = 10,
                  .PLL3Q = 10,
-                 .PLL3R = 16,
+                 .PLL3R = 19,
                  .PLL3RGE = RCC_PLL3VCIRANGE_2,
                  .PLL3VCOSEL = RCC_PLL3VCOWIDE,
                  .PLL3FRACN = 0},

@@ -77,6 +77,7 @@ void sim_store_init(sim_store_t *s, sirfa_store_t *store)
     s->random_state = 1;
     store->ctx = s;
     store->slots = SIM_STORE_SLOTS;
+    store->changes = 0;
     store->read = store_read;
     store->write = store_write;
     store->erase = store_erase;
