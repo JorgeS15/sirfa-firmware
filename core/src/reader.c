@@ -17,7 +17,8 @@ static void handle_point(void *user, uint32_t index, const sweep_point_t *point)
     r->points_done = index + 1U;
     const int16_t cdb =
         sweep_point_usable(point) ? profile_encode_db(point->response_db) : PROFILE_NO_DATA;
-    if ((r->task == TASK_REGISTER || r->task == TASK_VERIFY) && cdb != PROFILE_NO_DATA) {
+    if ((r->task == TASK_REGISTER || r->task == TASK_VERIFY || r->task == TASK_IDENTIFY) &&
+        cdb != PROFILE_NO_DATA) {
         r->sum_cdb[index] += cdb;
         r->valid[index]++;
     }
@@ -54,6 +55,7 @@ sirfa_status_t reader_apply_settings(reader_t *r, const settings_t *settings)
 static void finish(reader_t *r, reader_result_t result)
 {
     r->task = TASK_NONE;
+    r->comparing = false;
     r->result = result;
     rf_chain_end(&r->chain);
 }
@@ -72,7 +74,9 @@ void reader_rf_off(reader_t *r)
 void reader_stop(reader_t *r)
 {
     if (r->task != TASK_NONE) {
-        sweep_stop(&r->sweep);
+        if (!r->comparing) {
+            sweep_stop(&r->sweep);
+        }
         finish(r, RESULT_STOPPED);
     }
 }
@@ -176,6 +180,25 @@ sirfa_status_t reader_verify(reader_t *r, const profile_t *profile)
     return status;
 }
 
+sirfa_status_t reader_identify(reader_t *r)
+{
+    sweep_config_t cfg = base_config(r);
+    cfg.samples = r->settings.verify_samples;
+    const sirfa_status_t status = start(r, TASK_IDENTIFY, &cfg);
+    if (status == SIRFA_OK) {
+        r->sweeps = r->settings.verify_sweeps;
+        prepare_measured(r, &cfg, "");
+        r->next_slot = 0;
+        r->best_slot = -1;
+        r->second_slot = -1;
+        r->score = 0.0f;
+        r->second_score = 0.0f;
+        r->profiles = 0;
+        r->skipped = 0;
+    }
+    return status;
+}
+
 sirfa_status_t reader_tone(reader_t *r, sirfa_output_t output, uint64_t freq_hz)
 {
     sweep_config_t cfg = base_config(r);
@@ -234,7 +257,7 @@ static void average_sweeps(reader_t *r)
     }
 }
 
-/* Starts the next sweep of Register or Verify, if there is one. */
+/* Starts the next sweep of a measurement, if there is one. */
 static bool next_sweep(reader_t *r)
 {
     if (r->sweep_number >= r->sweeps) {
@@ -247,6 +270,67 @@ static bool next_sweep(reader_t *r)
     r->sweep_number++;
     r->points_done = 0;
     return true;
+}
+
+static void identify_result(reader_t *r)
+{
+    if (r->best_slot < 0) {
+        finish(r, RESULT_NO_PROFILES);
+    } else if (r->score < r->settings.verify_threshold) {
+        finish(r, RESULT_FAIL);
+    } else if (r->second_slot >= 0 && r->settings.identify_margin > 0.0f &&
+               r->score - r->second_score < r->settings.identify_margin) {
+        finish(r, RESULT_AMBIGUOUS);
+    } else {
+        finish(r, RESULT_PASS);
+    }
+}
+
+static void compare_profile(reader_t *r, uint32_t slot)
+{
+    const profile_t *p = &r->candidate;
+    const profile_t *m = &r->measured;
+    size_t used = 0;
+    float score = 0.0f;
+    bool valid = store_load(r->store, slot, &r->candidate) == SIRFA_OK &&
+                 p->range.start_hz == m->range.start_hz &&
+                 p->range.step_hz == m->range.step_hz && p->count == m->count;
+    if (valid) {
+        score = ncc(p->response_cdb, m->response_cdb, m->count, &used);
+        valid = enough_points(r, used);
+    }
+    if (!valid) {
+        r->skipped++;
+        return;
+    }
+    r->profiles++;
+    if (r->best_slot < 0 || score > r->score) {
+        r->second_slot = r->best_slot;
+        r->second_score = r->score;
+        r->best_slot = (int)slot;
+        r->score = score;
+    } else if (r->second_slot < 0 || score > r->second_score) {
+        r->second_slot = (int)slot;
+        r->second_score = score;
+    }
+}
+
+/* One profile in each call, or this many free slots, so that the main loop keeps
+ * running. */
+#define SLOTS_PER_POLL 64U
+
+static void compare_next(reader_t *r)
+{
+    for (uint32_t i = 0; i < SLOTS_PER_POLL && r->next_slot < r->store->slots; i++) {
+        const uint32_t slot = r->next_slot++;
+        if (store_used(r->store, slot)) {
+            compare_profile(r, slot);
+            break;
+        }
+    }
+    if (r->next_slot >= r->store->slots) {
+        identify_result(r);
+    }
 }
 
 static void sweep_finished(reader_t *r)
@@ -277,6 +361,18 @@ static void sweep_finished(reader_t *r)
             finish(r, r->score >= r->settings.verify_threshold ? RESULT_PASS : RESULT_FAIL);
         }
         break;
+    case TASK_IDENTIFY:
+        if (next_sweep(r)) {
+            break;
+        }
+        average_sweeps(r);
+        if (!enough_points(r, profile_valid_points(&r->measured))) {
+            finish(r, RESULT_NO_DATA);
+        } else {
+            r->comparing = true;
+            rf_chain_end(&r->chain);
+        }
+        break;
     case TASK_TONE:
         /* The tone stays on until STOP, while the synthesizer is locked. */
         if (!tone_ok(r)) {
@@ -295,6 +391,11 @@ bool reader_poll(reader_t *r)
     const rf_state_t state = rf_chain_poll(&r->chain);
     if (r->task == TASK_NONE) {
         return false;
+    }
+    if (r->comparing) {
+        /* The RF chain is not needed any more, even if it fails now. */
+        compare_next(r);
+        return r->task != TASK_NONE;
     }
     if (state != RF_EMITTING) {
         /* The chain has already cut the supplies. */

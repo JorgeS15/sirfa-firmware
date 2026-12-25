@@ -15,10 +15,10 @@ static const char *const fault_names[] = {"none", "supply", "rail", "lock"};
 static const char *const rail_names[SIRFA_RAIL_COUNT] = {
     "buck", "boost", "ldo1", "ldo2", "ldo3", "ldo4", "ldo5", "ldo6", "cpi",
 };
-static const char *const task_names[] = {"none", "register", "verify", "tone", "sweep"};
+static const char *const task_names[] = {"none", "register", "verify", "tone", "sweep", "identify"};
 static const char *const result_names[] = {
     "none", "done", "pass", "fail", "no_data", "stopped", "rf_fault", "lock_lost",
-    "not_saved",
+    "not_saved", "ambiguous", "no_profiles",
 };
 
 /* ---- Output ---- */
@@ -146,13 +146,13 @@ static void reply_settings(console_t *c)
           "OK start_hz=%" PRIu64 " stop_hz=%" PRIu64 " step_hz=%" PRIu64
           " register_samples=%u register_sweeps=%u verify_threshold=%.4f verify_samples=%u verify_sweeps=%u min_usable_pct=%u tx_target_dbm=%.2f"
           " rx_target_dbm=%.2f rf_idle_minutes=%u brightness_pct=%u tx_agc=%d tx_att_db=%.1f"
-          " rx_agc=%d rx_att_db=%.1f language=%u",
+          " rx_agc=%d rx_att_db=%.1f language=%u identify_margin=%.4f privacy=%d",
           s->register_range.start_hz, s->register_range.stop_hz, s->register_range.step_hz,
           s->register_samples, s->register_sweeps, (double)s->verify_threshold, s->verify_samples,
           s->verify_sweeps, s->min_usable_pct,
           (double)s->tx_target_dbm, (double)s->rx_target_dbm, s->rf_idle_minutes,
           s->brightness_pct, s->tx_agc ? 1 : 0, (double)s->tx_att_db, s->rx_agc ? 1 : 0,
-          (double)s->rx_att_db, s->language);
+          (double)s->rx_att_db, s->language, (double)s->identify_margin, s->privacy ? 1 : 0);
 }
 
 /* Takes pairs, because changing the range may need more than one key at once. */
@@ -188,6 +188,10 @@ static void command_set(console_t *c, char *rest)
             s.tx_att_db = real;
             continue;
         }
+        if (strcmp(key, "identify_margin") == 0) {
+            s.identify_margin = real;
+            continue;
+        }
         if (strcmp(key, "rx_att_db") == 0) {
             s.rx_att_db = real;
             continue;
@@ -196,13 +200,16 @@ static void command_set(console_t *c, char *rest)
             reply(c, "ERR arg");
             return;
         }
-        const bool agc = strcmp(key, "tx_agc") == 0 || strcmp(key, "rx_agc") == 0;
-        if (agc) {
+        bool *const flag = (strcmp(key, "tx_agc") == 0)    ? &s.tx_agc
+                           : (strcmp(key, "rx_agc") == 0)  ? &s.rx_agc
+                           : (strcmp(key, "privacy") == 0) ? &s.privacy
+                                                           : NULL;
+        if (flag != NULL) {
             if (number > 1U) {
                 reply(c, "ERR arg");
                 return;
             }
-            *(key[0] == 't' ? &s.tx_agc : &s.rx_agc) = number == 1U;
+            *flag = number == 1U;
             continue;
         }
         /* The narrow fields must not wrap around into a valid value. */
@@ -411,6 +418,8 @@ static void run_line(console_t *c)
         reader_stop(c->reader);
         c->listing = (c->listing == LIST_NONE) ? LIST_NONE : LIST_END;
         reply(c, "OK");
+    } else if (strcmp(command, "IDENTIFY") == 0) {
+        reply_start(c, reader_identify(c->reader));
     } else if (strcmp(command, "GET") == 0) {
         reply_settings(c);
     } else if (strcmp(command, "PROFILES") == 0) {
@@ -477,13 +486,20 @@ static void send_point(void *user, uint32_t index, const sweep_point_t *p)
 static void prepare_done(console_t *c)
 {
     const reader_t *r = c->reader;
-    char extra[40] = "";
+    char extra[112] = "";
     if (c->task == TASK_REGISTER && r->result == RESULT_DONE) {
         snprintf(extra, sizeof extra, " slot=%d", r->saved_slot);
     } else if (c->task == TASK_VERIFY &&
                (r->result == RESULT_PASS || r->result == RESULT_FAIL)) {
         snprintf(extra, sizeof extra, " ncc=%.4f compared=%u", (double)r->score,
                  (unsigned)r->compared);
+    } else if (c->task == TASK_IDENTIFY && (r->result == RESULT_PASS || r->result == RESULT_FAIL ||
+                                            r->result == RESULT_AMBIGUOUS)) {
+        snprintf(extra, sizeof extra,
+                 " slot=%d ncc=%.4f second_slot=%d second_ncc=%.4f compared=%" PRIu32
+                 " skipped=%" PRIu32,
+                 r->best_slot, (double)r->score, r->second_slot, (double)r->second_score,
+                 r->profiles, r->skipped);
     }
     snprintf(c->done, sizeof c->done, "%s %s%s", task_names[c->task], result_names[r->result],
              extra);

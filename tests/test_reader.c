@@ -434,8 +434,101 @@ static void test_without_agc(void)
     CHECK_EQ(sim.violations, 0);
 }
 
+static void add_profile(const char *name, uint32_t tag)
+{
+    sim.tag = sim_make_tag(tag);
+    CHECK_EQ(reader_register(&reader, name), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.result, RESULT_DONE);
+}
+
+static reader_result_t identify(uint32_t tag)
+{
+    sim.tag = sim_make_tag(tag);
+    CHECK_EQ(reader_identify(&reader), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.task, TASK_NONE);
+    CHECK_EQ(reader.chain.state, RF_READY);
+    check_silent();
+    return reader.result;
+}
+
+static void test_identify(void)
+{
+    turn_on();
+    CHECK_EQ(identify(1), RESULT_NO_PROFILES);
+    CHECK_EQ(reader.best_slot, -1);
+
+    for (uint32_t tag = 1; tag <= 6U; tag++) {
+        add_profile("Tag", tag);
+    }
+    for (uint32_t tag = 1; tag <= 6U; tag++) {
+        CHECK_EQ(identify(tag), RESULT_PASS);
+        CHECK_EQ(reader.best_slot, tag - 1U);
+        CHECK_EQ(reader.profiles, 6);
+        CHECK(reader.second_slot >= 0 && reader.second_slot != reader.best_slot);
+        CHECK(reader.score > 0.99f && reader.second_score < reader.score);
+    }
+    CHECK_EQ(identify(7), RESULT_FAIL); /* not in the memory */
+
+    /* Damaged profiles and those with another range are left out. */
+    memory.sector[2][200] ^= 1U;
+    settings_t s = reader.settings;
+    s.register_range.step_hz = 20000000U;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    add_profile("Other step", 7);
+    CHECK_EQ(identify(7), RESULT_PASS);
+    CHECK_EQ(reader.best_slot, 6);
+    CHECK_EQ(reader.second_slot, -1);
+    CHECK_EQ(reader.profiles, 1);
+    CHECK_EQ(reader.skipped, 6);
+    s = settings_default();
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    CHECK_EQ(identify(3), RESULT_FAIL);
+    CHECK_EQ(reader.profiles, 5);
+    CHECK_EQ(reader.skipped, 2);
+
+    /* The same tag registered twice. */
+    add_profile("Copy", 1);
+    CHECK_EQ(identify(1), RESULT_AMBIGUOUS);
+    CHECK_EQ(reader.best_slot + reader.second_slot, 0 + 7);
+    s.identify_margin = 0.0f;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    CHECK_EQ(identify(1), RESULT_PASS);
+
+    /* STOP, a fault and RF OFF while comparing: the output is already silent. */
+    for (int k = 0; k < 3; k++) {
+        CHECK_EQ(reader_identify(&reader), SIRFA_OK);
+        while (!reader.comparing) {
+            CHECK(reader_poll(&reader));
+        }
+        CHECK_EQ(reader.chain.state, RF_READY);
+        check_silent();
+        CHECK_EQ(reader_register(&reader, "x"), SIRFA_ERR_STATE);
+        if (k == 0) {
+            reader_stop(&reader);
+            CHECK_EQ(reader.result, RESULT_STOPPED);
+            CHECK_EQ(reader.chain.state, RF_READY);
+        } else if (k == 1) {
+            reader_rf_off(&reader);
+            CHECK_EQ(reader.result, RESULT_STOPPED);
+            CHECK_EQ(reader_rf_on(&reader), SIRFA_OK);
+            while (reader.chain.state == RF_POWERING) {
+                reader_poll(&reader);
+            }
+        } else {
+            sim.supply = false;
+            run();
+            CHECK_EQ(reader.result, RESULT_PASS); /* the measurement was complete */
+            CHECK_EQ(reader.chain.state, RF_FAULT);
+        }
+    }
+    CHECK_EQ(sim.violations, 0);
+}
+
 int main(void)
 {
+    test_identify();
     test_without_agc();
     test_memory();
     test_average();

@@ -20,6 +20,8 @@ settings_t settings_default(void)
         .verify_threshold = 0.95f,
         .verify_samples = 16,
         .verify_sweeps = 1,
+        /* Placeholder, like the threshold. */
+        .identify_margin = 0.02f,
         .min_usable_pct = 90,
         .tx_agc = true,
         .tx_target_dbm = 13.0f,
@@ -45,6 +47,7 @@ bool settings_valid(const settings_t *s)
            s->verify_threshold >= 0.0f && s->verify_threshold <= 1.0f &&
            s->tx_target_dbm >= -20.0f && s->tx_target_dbm <= 13.0f &&
            s->rx_target_dbm >= -55.0f && s->rx_target_dbm <= -5.0f &&
+           s->identify_margin >= 0.0f && s->identify_margin <= 1.0f &&
            attenuation_valid(s->tx_att_db, ATT_STEP_DB) &&
            attenuation_valid(s->rx_att_db, 2.0f * ATT_STEP_DB) && s->language <= 1U &&
            s->rf_idle_minutes <= 60U && s->brightness_pct >= 5U && s->brightness_pct <= 100U;

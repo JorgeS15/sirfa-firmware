@@ -26,7 +26,7 @@ typedef struct {
     size_t reply_length;
 
     reader_task_t task; /* task whose events are being sent */
-    char done[80];      /* *DONE of that task, kept until it is sent */
+    char done[144];     /* *DONE of that task, kept until it is sent */
     bool start_pending;
     bool done_pending;
     bool rf_known;

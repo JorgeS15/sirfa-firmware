@@ -46,11 +46,11 @@ This needs clang and wasm-ld, on Linux. The result is one HTML file that opens i
 
 `core/include/sirfa/hal.h` lists everything that `core` needs from the hardware. The board and the simulated reader each provide it.
 
-`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag, manual tone, manual sweep and STOP. `console.h` puts the serial protocol on top of it. None of its functions block, so the main loop calls `console_poll()` and keeps updating the display.
+`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag (one profile or all of them), manual tone, manual sweep and STOP. `console.h` puts the serial protocol on top of it. None of its functions block, so the main loop calls `console_poll()` and keeps updating the display.
 
 ## Limits of this version
 
 - The detectors use the typical slope and intercept of the AD8318 datasheet. There is no calibration yet.
-- The Verify threshold (0.95) is a placeholder until there are measurements of real tags.
+- The Verify threshold (0.95) and the margin to the second profile (0.02) are placeholders until there are measurements of real tags.
 - A sweep has up to 2001 points: 4 to 8 GHz in steps of 2 MHz.
 - Frequencies follow a 10 kHz grid at the VCO, which makes them exact. The grid is 20 kHz on RF16 and 40 kHz on RF32.

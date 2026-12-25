@@ -17,6 +17,10 @@ typedef struct {
     uint16_t verify_samples;
     uint8_t verify_sweeps;
 
+    /* Identify: the best profile must be this much above the second one, or the
+     * result is ambiguous. 0 turns this check off. */
+    float identify_margin;
+
     /* Register and Verify need at least this share of usable points. */
     uint8_t min_usable_pct;
 
@@ -32,6 +36,7 @@ typedef struct {
     /* General */
     uint16_t rf_idle_minutes; /* the RF chain turns off; 0 = never */
     uint8_t brightness_pct;
+    bool privacy;     /* the screen does not show the responses */
     uint8_t language; /* of the screen: 0 = English, 1 = Portuguese */
 } settings_t;
 

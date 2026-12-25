@@ -8,7 +8,7 @@
 #include "sirfa/store.h"
 #include "sirfa/sweep.h"
 
-typedef enum { TASK_NONE, TASK_REGISTER, TASK_VERIFY, TASK_TONE, TASK_SWEEP } reader_task_t;
+typedef enum { TASK_NONE, TASK_REGISTER, TASK_VERIFY, TASK_TONE, TASK_SWEEP, TASK_IDENTIFY } reader_task_t;
 
 typedef enum {
     RESULT_NONE,     /* nothing measured yet, or still measuring */
@@ -19,7 +19,9 @@ typedef enum {
     RESULT_STOPPED,  /* STOP or RF OFF */
     RESULT_RF_FAULT, /* the RF chain failed during the measurement */
     RESULT_LOCK_LOST, /* the synthesizer did not lock on the tone, or lost it */
-    RESULT_NOT_SAVED  /* Register measured the tag, but the memory is full or failed */
+    RESULT_NOT_SAVED, /* Register measured the tag, but the memory is full or failed */
+    RESULT_AMBIGUOUS,  /* Identify: the two best profiles are too alike */
+    RESULT_NO_PROFILES /* Identify: no profile has the range that was measured */
 } reader_result_t;
 
 typedef struct {
@@ -44,6 +46,16 @@ typedef struct {
     float score;              /* Verify: NCC */
     size_t compared;          /* Verify: points compared */
 
+    /* Identify. `score` is the NCC of the best profile. */
+    bool comparing;         /* the measurement ended and the RF is silent */
+    uint32_t next_slot;     /* next slot to compare */
+    int best_slot;          /* -1 = none */
+    int second_slot;        /* -1 = none */
+    float second_score;
+    uint32_t profiles;      /* compared */
+    uint32_t skipped;       /* other range or step, damaged, or few points */
+    profile_t candidate;
+
     sweep_point_fn on_point; /* optional: graph and CSV */
     void *on_point_user;
 } reader_t;
@@ -62,6 +74,9 @@ void reader_rf_off(reader_t *r);
 sirfa_status_t reader_register(reader_t *r, const char *name);
 /* `profile` must stay in memory until the result, and not be `measured`. */
 sirfa_status_t reader_verify(reader_t *r, const profile_t *profile);
+/* Measures the tag once, with the range of Register, and looks for it in all the
+ * profiles with that range. */
+sirfa_status_t reader_identify(reader_t *r);
 sirfa_status_t reader_tone(reader_t *r, sirfa_output_t output, uint64_t freq_hz);
 sirfa_status_t reader_sweep(reader_t *r, sirfa_output_t output, const sirfa_range_t *range,
                             uint32_t dwell_us);

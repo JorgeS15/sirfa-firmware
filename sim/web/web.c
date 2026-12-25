@@ -79,6 +79,8 @@ int API(web_verify)(uint32_t slot)
     return (int)(status == SIRFA_OK ? reader_verify(&reader, &profile) : status);
 }
 
+int API(web_identify)(void) { return (int)reader_identify(&reader); }
+
 int API(web_tone)(int output, double hz)
 {
     return (int)reader_tone(&reader, (sirfa_output_t)output, (uint64_t)hz);
@@ -117,6 +119,12 @@ double API(web_get)(int what)
     case 13: return (double)reader.last_point.tx_dbm;
     case 14: return reader.last_point.flags;
     case 15: return reader.chain.fault_rail;
+    case 16: return reader.best_slot;
+    case 17: return reader.second_slot;
+    case 18: return (double)reader.second_score;
+    case 19: return reader.profiles;
+    case 20: return reader.skipped;
+    case 21: return reader.comparing;
     default: return 0.0;
     }
 }
@@ -168,6 +176,8 @@ double API(web_setting)(int which)
     case 15: return draft.rx_agc;
     case 16: return (double)draft.rx_att_db;
     case 17: return draft.language;
+    case 18: return (double)draft.identify_margin;
+    case 19: return draft.privacy;
     default: return 0.0;
     }
 }
@@ -197,7 +207,9 @@ int API(web_set)(int which, double value)
     case 14: draft.tx_att_db = (float)value; break;
     case 15: draft.rx_agc = value != 0.0; break;
     case 16: draft.rx_att_db = (float)value; break;
-    default: draft.language = byte; break;
+    case 17: draft.language = byte; break;
+    case 18: draft.identify_margin = (float)value; break;
+    default: draft.privacy = value != 0.0; break;
     }
     const sirfa_status_t status = reader_apply_settings(&reader, &draft);
     if (status != SIRFA_OK) {
@@ -209,6 +221,11 @@ int API(web_set)(int which, double value)
 /* ---- Expected time, in microseconds ---- */
 
 double API(web_register_time)(void) { return (double)reader_register_time_us(&reader, &draft); }
+
+double API(web_identify_time)(void)
+{
+    return (double)reader_verify_time_us(&reader, &draft, &draft.register_range);
+}
 
 /* For the profile loaded by web_profile(). */
 double API(web_verify_time)(void)

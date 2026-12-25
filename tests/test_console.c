@@ -144,7 +144,8 @@ static void test_settings(void)
                          "register_samples=16 register_sweeps=3 verify_threshold=0.9500 verify_samples=16 "
                          "verify_sweeps=1 min_usable_pct=90 "
                          "tx_target_dbm=13.00 rx_target_dbm=-50.00 rf_idle_minutes=5 "
-                         "brightness_pct=80 tx_agc=1 tx_att_db=10.0 rx_agc=1 rx_att_db=10.0 language=0\n"));
+                         "brightness_pct=80 tx_agc=1 tx_att_db=10.0 rx_agc=1 rx_att_db=10.0 language=0 "
+                         "identify_margin=0.0200 privacy=0\n"));
     CHECK(answers("SET verify_threshold 0.9 start_hz 5000000000 stop_hz 6000000000", "OK\n"));
     CHECK(answers("GET", "OK start_hz=5000000000 stop_hz=6000000000"));
     CHECK_NEAR(reader.settings.verify_threshold, 0.9, 1e-6);
@@ -155,6 +156,9 @@ static void test_settings(void)
     CHECK(answers("SET verify_threshold nan", "ERR arg\n"));
     CHECK(answers("SET verify_sweeps 257", "ERR arg\n"));
     CHECK(answers("SET min_usable_pct 101", "ERR arg\n"));
+    CHECK(answers("SET privacy 2", "ERR arg\n"));
+    CHECK(answers("SET identify_margin 1.1", "ERR arg\n"));
+    CHECK(answers("SET privacy 1 identify_margin 0", "OK\n"));
     CHECK(answers("SET tx_agc 2", "ERR arg\n"));
     CHECK(answers("SET tx_att_db 10.3", "ERR arg\n"));
     CHECK(answers("SET rx_att_db 0.5", "ERR arg\n"));
@@ -187,6 +191,10 @@ static void test_measurements(void)
     CHECK(answers("STATUS", "OK rf=ready fault=none rail=none task=none result=pass points=401 "
                             "total=401 sweep=1 sweeps=1\n"));
 
+    send("IDENTIFY");
+    CHECK(wait_for("*DONE identify pass slot=0 ncc="));
+    CHECK(strstr(out, "*START identify 401 4000000000 10000000 TX 1\n") != NULL);
+    CHECK(strstr(out, " second_slot=-1 second_ncc=0.0000 compared=1 skipped=0\n") != NULL);
     sim.tag = sim_make_tag(2);
     send("VERIFY 0");
     CHECK(wait_for("*DONE verify fail ncc="));

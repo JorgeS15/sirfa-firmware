@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0] - 2026-12-25
+
+### Added
+- Identify: measures a tag once, compares it with all the profiles in the memory and returns the one that matches. `IDENTIFY` command, and `ambiguous` and `no_profiles` results.
+- `identify_margin` setting, the smallest distance between the best profile and the second one.
+- `privacy` setting, which hides the responses on the screen.
+
+### Changed
+- In the simulator of the screen, Verify tag compares with all the tags unless one profile is chosen, and Settings has two pages.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

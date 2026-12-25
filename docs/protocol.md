@@ -17,6 +17,7 @@ Programs must ignore events they do not know and extra fields at the end of a li
 | `RF CONFIRM` | Clears a fault. The RF chain stays off |
 | `STOP` | Stops the measurement or the list that is being sent |
 | `REGISTER <name>` | Measures a tag, in `register_sweeps` sweeps, and saves the mean. The name has 1 to 23 characters and can have spaces |
+| `IDENTIFY` | Measures a tag once, in `verify_sweeps` sweeps over the range of Register, and looks for it in all the profiles |
 | `VERIFY <slot>` | Measures a tag, in `verify_sweeps` sweeps, and compares the mean with a profile |
 | `TONE <output> <hz>` | One frequency, until `STOP` |
 | `SWEEP <output> <start_hz> <stop_hz> <step_hz> <dwell_us>` | Linear sweep, not saved. The dwell time only counts on RF8, RF16 and RF32 |
@@ -51,7 +52,7 @@ The start and the step must be multiples of the grid, and a sweep has at most 20
 | `*RF <state> <fault> <rail>` | The RF chain changed state |
 | `*START <task> <total> <start_hz> <step_hz> <output> <sweeps>` | A measurement started, from the PC or on the screen. `total` is the number of points of one sweep |
 | `*POINT <index> <hz> <tx_dbm> <reflected_dbm> <rx_dbm> <response_db> <flags> <sweep>` | One point. The index starts again in each sweep, and sweeps count from 1. Without a reading, the four levels are `nan` |
-| `*DONE <task> <result>` | The measurement ended. `register done` adds `slot=<slot>`. `verify pass` and `verify fail` add `ncc=<value> compared=<points>` |
+| `*DONE <task> <result>` | The measurement ended. `register done` adds `slot=<slot>`. `verify pass` and `verify fail` add `ncc=<value> compared=<points>`. `identify pass`, `fail` and `ambiguous` add `slot=<best> ncc=<value> second_slot=<slot or -1> second_ncc=<value> compared=<profiles> skipped=<profiles>` |
 | `*PROFILE <slot> <points> <start_hz> <step_hz> <this or other> <name>` | A stored profile, made by this reader or by another one |
 | `*DAMAGED <slot>` | The slot has a profile that is damaged or was changed. It can only be deleted |
 | `*DATA <index> <hz> <response_db or nan>` | One point of a stored profile |
@@ -61,6 +62,17 @@ If the PC does not read fast enough, `*POINT` events are lost and the index skip
 
 `response_db` is `rx_dbm` minus `tx_dbm`. It includes the gain of the RX chain and there is no calibration yet, so it is a relative magnitude.
 
+## Identify
+
+The tag is measured once and the RF output goes silent. Then the reader compares the measurement with one profile at a time, so there are no events between the last `*POINT` and `*DONE`. The pause grows with the number of profiles and `STOP` works during it.
+
+Only profiles with the `start_hz`, the `step_hz` and the number of points of the settings are compared. The other profiles, the damaged ones and those with too few points in common are counted in `skipped`.
+
+- `pass`: the best profile reaches `verify_threshold` and is at least `identify_margin` above the second one. `slot` is the tag.
+- `ambiguous`: the best profile reaches the threshold, but the second one is closer than the margin.
+- `fail`: no profile reaches the threshold.
+- `no_profiles`: there was no profile to compare with.
+
 ## Expected time
 
 `point_us` is the typical time of a point without the readings, and `sample_ns` the time of one reading.
@@ -68,7 +80,7 @@ If the PC does not read fast enough, `*POINT` events are lost and the index skip
 - TX: sweeps × points × (`point_us` + readings × `sample_ns` / 1000), in microseconds
 - RF8, RF16 and RF32: points × (`point_us` + dwell time)
 
-Register uses `register_sweeps` and `register_samples`. Verify uses `verify_sweeps`, `verify_samples` and the points of the profile. `SWEEP` is one sweep with `register_samples`.
+Register uses `register_sweeps` and `register_samples`. Verify uses `verify_sweeps`, `verify_samples` and the points of the profile. Identify uses the same two settings and the points of Register, without the time to compare. `SWEEP` is one sweep with `register_samples`.
 
 ## Words
 
@@ -77,8 +89,8 @@ Register uses `register_sweeps` and `register_samples`. Verify uses `verify_swee
 | State | `off`, `powering`, `ready`, `emitting`, `fault` |
 | Fault | `none`, `supply`, `rail`, `lock` |
 | Rail | `none`, `buck`, `ldo1`, `ldo2`, `ldo3`, `ldo4`, `ldo5`, `ldo6` |
-| Task | `none`, `register`, `verify`, `tone`, `sweep` |
-| Result | `none`, `done`, `pass`, `fail`, `no_data`, `stopped`, `rf_fault`, `lock_lost`, `not_saved` |
+| Task | `none`, `register`, `verify`, `tone`, `sweep`, `identify` |
+| Result | `none`, `done`, `pass`, `fail`, `no_data`, `stopped`, `rf_fault`, `lock_lost`, `not_saved`, `ambiguous`, `no_profiles` |
 
 `no_data` means that fewer than `min_usable_pct` of the points could be used. `not_saved` means that the memory is full or failed.
 
@@ -94,9 +106,9 @@ The flags of a point are the sum of:
 
 ## Settings
 
-`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`, `tx_agc`, `tx_att_db`, `rx_agc`, `rx_att_db`, `language`
+`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`, `tx_agc`, `tx_att_db`, `rx_agc`, `rx_att_db`, `language`, `identify_margin` (0 to 1, 0 turns the check off), `privacy`
 
-With `tx_agc` at 1, the TX attenuator follows the detector to reach `tx_target_dbm` at the antenna. At 0 it stays at `tx_att_db` (0 to 31.5 dB, steps of 0.5) and the level changes with the frequency. `rx_agc`, `rx_target_dbm` and `rx_att_db` (0 to 63 dB, steps of 1) do the same for RX. `tx_dbm` in `*POINT` is always the measured level. `language` is the one of the screen: 0 for English and 1 for Portuguese.
+With `tx_agc` at 1, the TX attenuator follows the detector to reach `tx_target_dbm` at the antenna. At 0 it stays at `tx_att_db` (0 to 31.5 dB, steps of 0.5) and the level changes with the frequency. `rx_agc`, `rx_target_dbm` and `rx_att_db` (0 to 63 dB, steps of 1) do the same for RX. `tx_dbm` in `*POINT` is always the measured level. `language` is the one of the screen: 0 for English and 1 for Portuguese. `privacy` at 1 hides the responses on the screen only: the events and `PROFILE` do not change.
 
 They go back to their defaults when the reader restarts, until the firmware saves them in the flash.
 
@@ -104,7 +116,7 @@ They go back to their defaults when the reader restarts, until the firmware save
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.6.0 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
+< OK protocol=1 firmware=0.7.0 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
 < *RF off none none
 > RF ON
 < OK
