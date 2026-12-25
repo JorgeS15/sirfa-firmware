@@ -68,6 +68,7 @@ void draw_home(void)
     static const text_t says[] = {T_SAY_OFF, T_SAY_POWERING, T_SAY_READY, T_NONE, T_SAY_FAULT};
     const rf_state_t state = ui.reader->chain.state;
     draw_header("SIRFA", false);
+    (void)add_text(screen(), 106, 24, 0, &ui_font_16, COLOR_LINE, "v" SIRFA_VERSION);
     (void)add_button(screen(), (box_t){578, 6, 64, 48}, LOOK_BAR, tr(T_OTHER_LANGUAGE),
                      COMMAND(LANGUAGE, 0));
 

@@ -258,6 +258,7 @@ static void register_tag(uint32_t tag)
 static void test_register(void)
 {
     look("01-home");
+    CHECK(visible("v" SIRFA_VERSION));
     tap("Register tag");
     look("02-register");
     CHECK(visible("Sample 01"));

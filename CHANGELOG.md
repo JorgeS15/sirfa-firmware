@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.1] - 2026-12-25
+
+### Changed
+- The page of the simulator has the same look as the 3D view of the boards, links to it and to the RF budget, and is in English and Portuguese.
+
+## [0.10.0] - 2026-12-25
+
+### Added
+- Home shows the version of the firmware, on the board and in the simulator.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added
