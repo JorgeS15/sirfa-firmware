@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.1] - 2026-12-25
+
+### Added
+- Workflow that puts the simulator of the screen on GitHub Pages after each change to `main`.
+
 ## [0.8.0] - 2026-12-25
 
 ### Added

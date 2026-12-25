@@ -42,6 +42,10 @@ The tags and the path between the antennas are invented to exercise the code. Th
 
 ## Simulator of the screen
 
+GitHub Pages has the version of the `main` branch: https://jorges15.github.io/sirfa-firmware/
+
+To build it:
+
 ```
 sim/web/build.sh build/web/index.html
 ```
