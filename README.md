@@ -1,2 +1,47 @@
 # sirfa-firmware
-Firmware of the SIRFA reader (STM32H7B3)
+
+Firmware of the SIRFA reader (System of Interrogation via RF for Authentication). It runs on the STM32H7B3 of the [SIRFA_MB board](https://github.com/JorgeS15/sirfa-hardware).
+
+Version 0.1 has the measurement logic and a simulated reader. Everything runs on a PC and no board is needed. The code for the STM32 comes in version 0.2.
+
+## Build and test
+
+You need CMake 3.22 or later, Ninja and GCC or Clang (on Windows, MinGW-w64).
+
+```
+cmake --preset pc
+cmake --build --preset pc
+ctest --preset pc
+```
+
+In VS Code, open the folder, accept the recommended extensions and choose the preset "PC: simulated reader and tests".
+
+## Try the simulated reader
+
+```
+build/pc/sirfa-sim sweep 4000 8000 10    # sweep in MHz, as CSV
+build/pc/sirfa-sim verify 1 1            # register tag 1 and verify tag 1
+build/pc/sirfa-sim verify 1 2            # register tag 1 and verify tag 2
+```
+
+The tags and the path between the antennas are invented to exercise the code. The NCC values of the simulation do not predict those of the real reader.
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| `core` | Measurement logic, without any access to the hardware |
+| `sim` | Simulated reader, with a virtual clock and checks of the power sequence |
+| `tests` | PC tests |
+| `tools` | `sirfa-sim` |
+
+`core/include/sirfa/hal.h` lists everything that `core` needs from the hardware. The board and the simulated reader each provide it.
+
+`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag, manual tone, manual sweep and STOP. None of its functions block, so the main loop calls `reader_poll()` and keeps updating the display.
+
+## Limits of this version
+
+- The detectors use the typical slope and intercept of the AD8318 datasheet. There is no calibration yet.
+- The Verify threshold (0.95) is a placeholder until there are measurements of real tags.
+- A sweep has up to 2001 points: 4 to 8 GHz in steps of 2 MHz.
+- Frequencies follow a 10 kHz grid at the VCO, which makes them exact. The grid is 20 kHz on RF16 and 40 kHz on RF32.

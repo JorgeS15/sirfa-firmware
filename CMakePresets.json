@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "pc",
+      "displayName": "PC: simulated reader and tests",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/pc",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "pc-sanitize",
+      "displayName": "PC: tests with memory checks (Linux)",
+      "inherits": "pc",
+      "binaryDir": "${sourceDir}/build/pc-sanitize",
+      "cacheVariables": { "SIRFA_SANITIZE": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "pc", "configurePreset": "pc" },
+    { "name": "pc-sanitize", "configurePreset": "pc-sanitize" }
+  ],
+  "testPresets": [
+    { "name": "pc", "configurePreset": "pc", "output": { "outputOnFailure": true } },
+    { "name": "pc-sanitize", "configurePreset": "pc-sanitize", "output": { "outputOnFailure": true } }
+  ]
+}
