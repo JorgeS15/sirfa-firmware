@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.0] - 2026-12-25
+
+### Added
+- Home shows the version of the firmware, on the board and in the simulator.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

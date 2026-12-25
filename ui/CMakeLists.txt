@@ -29,4 +29,5 @@ add_library(sirfa_ui STATIC
     src/ui.c
     src/widgets.c)
 target_include_directories(sirfa_ui PUBLIC include PRIVATE src)
+target_compile_definitions(sirfa_ui PRIVATE SIRFA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(sirfa_ui PUBLIC sirfa_core lvgl)

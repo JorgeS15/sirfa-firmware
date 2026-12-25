@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(sirfa-firmware VERSION 0.9.0 LANGUAGES C)
+project(sirfa-firmware VERSION 0.10.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -60,6 +60,7 @@ endforeach()
 
 if(SIRFA_SCREEN)
     add_executable(test_ui tests/test_ui.c)
+    target_compile_definitions(test_ui PRIVATE SIRFA_VERSION="${PROJECT_VERSION}")
     target_link_libraries(test_ui PRIVATE sirfa_sim sirfa_ui)
     # Leaves a picture of each page in the folder "screens" of the build.
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/screens)
