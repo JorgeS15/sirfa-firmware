@@ -17,3 +17,19 @@ jobs:
       - run: cmake --preset pc-sanitize
       - run: cmake --build --preset pc-sanitize
       - run: ctest --preset pc-sanitize
+
+  board:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-arm-none-eabi
+      - run: cmake --preset board
+      - run: cmake --build --preset board
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sirfa-firmware
+          path: |
+            build/board/board/sirfa-firmware.elf
+            build/board/board/sirfa-firmware.bin
+            build/board/board/sirfa-firmware.hex
+          if-no-files-found: error

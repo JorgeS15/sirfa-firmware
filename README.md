@@ -2,9 +2,9 @@
 
 Firmware of the SIRFA reader (System of Interrogation via RF for Authentication). It runs on the STM32H7B3 of the [SIRFA_MB board](https://github.com/JorgeS15/sirfa-hardware).
 
-This version has the measurement logic, the [serial protocol](docs/protocol.md) for the PC, the [encrypted memory](docs/storage.md) of the tag profiles and a simulated reader. Everything runs on a PC and no board is needed. The code for the STM32 comes next.
+This version has the measurement logic, the [serial protocol](docs/protocol.md) for the PC, the [encrypted memory](docs/storage.md) of the tag profiles, the [program of the board](docs/board.md) and a simulated reader that runs on a PC. The program of the board compiles but has not run on hardware yet, and it does not use the display yet.
 
-## Build and test
+## Build and test on a PC
 
 You need CMake 3.22 or later, Ninja and GCC or Clang (on Windows, MinGW-w64).
 
@@ -15,6 +15,19 @@ ctest --preset pc
 ```
 
 In VS Code, open the folder, accept the recommended extensions and choose the preset "PC: simulated reader and tests".
+
+## Build for the board
+
+You also need the GNU Arm Embedded toolchain (`arm-none-eabi-gcc`), and Internet access the first time, to download the libraries.
+
+```
+cmake --preset board
+cmake --build --preset board
+```
+
+If `arm-none-eabi-gcc` is not in the PATH, set the environment variable `ARM_TOOLCHAIN_BIN` to its folder. In VS Code, choose the preset "Board: firmware for the STM32H7B3".
+
+The result is `sirfa-firmware.elf`, `.bin` and `.hex` in `build/board/board`. Each pull request also has them, in the artifacts of its checks. Program the `.hex` with STM32CubeProgrammer and an ST-LINK, **without a full chip erase**, which would delete the key of the stored profiles.
 
 ## Try the simulated reader
 
@@ -40,6 +53,8 @@ This needs clang and wasm-ld, on Linux. The result is one HTML file that opens i
 | Folder | Content |
 |---|---|
 | `core` | Measurement logic, without any access to the hardware |
+| `board` | Program of the STM32H7B3: drivers, interrupts and linker script |
+| `cmake` | Toolchain and versions of the libraries |
 | `sim` | Simulated reader, with a virtual clock and checks of the power sequence |
 | `tests` | PC tests |
 | `tools` | `sirfa-sim` |

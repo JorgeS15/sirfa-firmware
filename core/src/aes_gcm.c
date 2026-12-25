@@ -1,4 +1,4 @@
-#include "aes_gcm.h"
+#include "sirfa/aes_gcm.h"
 
 #include <string.h>
 
@@ -19,6 +19,9 @@ static uint8_t rotl8(uint8_t x, unsigned n)
 /* Walks the field with a generator (p) and its inverse (q). */
 static void make_sbox(void)
 {
+    if (sbox[0] != 0U) {
+        return; /* already made */
+    }
     uint8_t p = 1, q = 1;
     do {
         p = (uint8_t)(p ^ times2(p)); /* p x 3 */
@@ -92,27 +95,41 @@ static void aes_block(const aes_t *aes, const uint8_t in[16], uint8_t out[16])
     memcpy(out, s, 16);
 }
 
-/* y = (y xor block) x h, in the field of GCM. */
+static uint32_t load_word(const uint8_t *bytes)
+{
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) |
+           bytes[3];
+}
+
+/* y = (y xor block) x h, in the field of GCM. Bit 0 is the highest one of the
+ * first byte, so the words are big-endian. */
 static void ghash_block(uint8_t y[16], const uint8_t h[16], const uint8_t *block, size_t size)
 {
-    uint8_t z[16] = {0}, v[16];
+    uint32_t z[4] = {0}, v[4];
     for (size_t i = 0; i < size; i++) {
         y[i] ^= block[i];
     }
-    memcpy(v, h, 16);
-    for (unsigned bit = 0; bit < 128U; bit++) {
-        if (y[bit / 8U] & (0x80U >> (bit % 8U))) {
-            for (int i = 0; i < 16; i++) {
-                z[i] ^= v[i];
-            }
-        }
-        const bool carry = (v[15] & 1U) != 0U;
-        for (int i = 15; i > 0; i--) {
-            v[i] = (uint8_t)((v[i] >> 1) | (v[i - 1] << 7));
-        }
-        v[0] = (uint8_t)((v[0] >> 1) ^ (carry ? 0xE1U : 0U));
+    for (int i = 0; i < 4; i++) {
+        v[i] = load_word(h + 4 * i);
     }
-    memcpy(y, z, 16);
+    for (int word = 0; word < 4; word++) {
+        uint32_t bits = load_word(y + 4 * word);
+        for (int bit = 0; bit < 32; bit++) {
+            const uint32_t use = 0U - (bits >> 31);
+            const uint32_t carry = 0U - (v[3] & 1U);
+            for (int i = 0; i < 4; i++) {
+                z[i] ^= v[i] & use;
+            }
+            v[3] = (v[3] >> 1) | (v[2] << 31);
+            v[2] = (v[2] >> 1) | (v[1] << 31);
+            v[1] = (v[1] >> 1) | (v[0] << 31);
+            v[0] = (v[0] >> 1) ^ (carry & 0xE1000000U);
+            bits <<= 1;
+        }
+    }
+    for (int i = 0; i < 16; i++) {
+        y[i] = (uint8_t)(z[i / 4] >> (24 - 8 * (i % 4)));
+    }
 }
 
 static void ghash(uint8_t y[16], const uint8_t h[16], const uint8_t *data, size_t size)

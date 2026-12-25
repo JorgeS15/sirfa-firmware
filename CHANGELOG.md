@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 2026-12-25
+
+### Added
+- Program for the SIRFA_MB board (STM32H7B3): clocks, power sequence with the I/O expander, ADF4371, attenuators, filter, detectors, external flash, USB serial port and watchdog. It compiles, but has not run on hardware yet. The screen comes next.
+- Key of the profiles, made by each reader on its first start.
+- The settings are kept in the external flash.
+- `board` and `board-debug` presets, and a CI job that builds the firmware and keeps the `.elf`, `.bin` and `.hex` files.
+
+### Changed
+- AES-GCM is part of `core`, and its authentication works with 32-bit words.
+
 ## [0.7.1] - 2026-12-25
 
 ### Changed

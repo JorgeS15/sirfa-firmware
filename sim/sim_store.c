@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "aes_gcm.h"
+#include "sirfa/aes_gcm.h"
 
 static bool store_read(void *ctx, uint32_t slot, uint8_t *data, size_t size)
 {

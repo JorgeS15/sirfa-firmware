@@ -1,5 +1,7 @@
 #include "sirfa/settings.h"
 
+#include <string.h>
+
 #include "sirfa/attenuator.h"
 #include "sirfa/sweep.h"
 
@@ -53,4 +55,130 @@ bool settings_valid(const settings_t *s)
            s->tx_att_db >= SETTINGS_MIN_TX_ATT_DB &&
            attenuation_valid(s->rx_att_db, 2.0f * ATT_STEP_DB) && s->language <= 1U &&
            s->rf_idle_minutes <= 60U && s->brightness_pct >= 5U && s->brightness_pct <= 100U;
+}
+
+/* ---- Copy in the flash ---- */
+
+#define PACKED_VERSION 1U /* change it when a field is added or moved */
+#define CRC_OFFSET (SETTINGS_PACKED_SIZE - 4U)
+
+static uint32_t crc32(const uint8_t *data, size_t size)
+{
+    uint32_t crc = UINT32_MAX;
+    for (size_t i = 0; i < size; i++) {
+        crc ^= data[i];
+        for (int bit = 0; bit < 8; bit++) {
+            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
+        }
+    }
+    return ~crc;
+}
+
+/* One function goes through the fields in both directions, so the two can never
+ * disagree. */
+typedef struct {
+    uint8_t *bytes;
+    size_t at;
+    bool writing;
+} codec_t;
+
+static void code(codec_t *c, uint64_t *value, unsigned size)
+{
+    if (!c->writing) {
+        *value = 0;
+    }
+    for (unsigned i = 0; i < size; i++) {
+        if (c->writing) {
+            c->bytes[c->at] = (uint8_t)(*value >> (8U * i));
+        } else {
+            *value |= (uint64_t)c->bytes[c->at] << (8U * i);
+        }
+        c->at++;
+    }
+}
+
+static void code_u16(codec_t *c, uint16_t *value)
+{
+    uint64_t v = *value;
+    code(c, &v, 2);
+    *value = (uint16_t)v;
+}
+
+static void code_u8(codec_t *c, uint8_t *value)
+{
+    uint64_t v = *value;
+    code(c, &v, 1);
+    *value = (uint8_t)v;
+}
+
+static void code_bool(codec_t *c, bool *value)
+{
+    uint64_t v = *value ? 1U : 0U;
+    code(c, &v, 1);
+    *value = v != 0U;
+}
+
+static void code_float(codec_t *c, float *value)
+{
+    uint32_t bits;
+    memcpy(&bits, value, sizeof bits);
+    uint64_t v = bits;
+    code(c, &v, 4);
+    bits = (uint32_t)v;
+    memcpy(value, &bits, sizeof bits);
+}
+
+static void code_all(codec_t *c, uint64_t *version, uint64_t *sequence, settings_t *s)
+{
+    code(c, version, 4);
+    code(c, sequence, 4);
+    code(c, &s->register_range.start_hz, 8);
+    code(c, &s->register_range.stop_hz, 8);
+    code(c, &s->register_range.step_hz, 8);
+    code_u16(c, &s->register_samples);
+    code_u8(c, &s->register_sweeps);
+    code_float(c, &s->verify_threshold);
+    code_u16(c, &s->verify_samples);
+    code_u8(c, &s->verify_sweeps);
+    code_float(c, &s->identify_margin);
+    code_u8(c, &s->min_usable_pct);
+    code_bool(c, &s->tx_agc);
+    code_float(c, &s->tx_target_dbm);
+    code_float(c, &s->tx_att_db);
+    code_bool(c, &s->rx_agc);
+    code_float(c, &s->rx_target_dbm);
+    code_float(c, &s->rx_att_db);
+    code_u16(c, &s->rf_idle_minutes);
+    code_u8(c, &s->brightness_pct);
+    code_bool(c, &s->privacy);
+    code_u8(c, &s->language);
+}
+
+void settings_pack(const settings_t *s, uint32_t sequence, uint8_t bytes[SETTINGS_PACKED_SIZE])
+{
+    settings_t copy = *s;
+    uint64_t version = PACKED_VERSION, number = sequence;
+    memset(bytes, 0, SETTINGS_PACKED_SIZE);
+    code_all(&(codec_t){.bytes = bytes, .writing = true}, &version, &number, &copy);
+    uint64_t crc = crc32(bytes, CRC_OFFSET);
+    code(&(codec_t){.bytes = bytes, .at = CRC_OFFSET, .writing = true}, &crc, 4);
+}
+
+bool settings_unpack(settings_t *s, uint32_t *sequence, const uint8_t bytes[SETTINGS_PACKED_SIZE])
+{
+    uint8_t copy[SETTINGS_PACKED_SIZE];
+    settings_t read = settings_default();
+    uint64_t version = 0, number = 0, crc = 0;
+    memcpy(copy, bytes, sizeof copy);
+    code(&(codec_t){.bytes = copy, .at = CRC_OFFSET}, &crc, 4);
+    if (crc != crc32(copy, CRC_OFFSET)) {
+        return false;
+    }
+    code_all(&(codec_t){.bytes = copy}, &version, &number, &read);
+    if (version != PACKED_VERSION || !settings_valid(&read)) {
+        return false;
+    }
+    *s = read;
+    *sequence = (uint32_t)number;
+    return true;
 }

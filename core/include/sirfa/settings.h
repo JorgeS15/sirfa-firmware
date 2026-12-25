@@ -47,4 +47,11 @@ typedef struct {
 settings_t settings_default(void);
 bool settings_valid(const settings_t *s);
 
+/* Settings as they are kept in the flash: little-endian bytes with a version and a
+ * CRC-32. `sequence` tells which of two copies is the newest. */
+#define SETTINGS_PACKED_SIZE 80U
+void settings_pack(const settings_t *s, uint32_t sequence, uint8_t bytes[SETTINGS_PACKED_SIZE]);
+/* False if the copy is damaged, or of another version. Nothing changes then. */
+bool settings_unpack(settings_t *s, uint32_t *sequence, const uint8_t bytes[SETTINGS_PACKED_SIZE]);
+
 #endif

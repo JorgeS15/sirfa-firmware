@@ -1,7 +1,7 @@
 /* Encrypted memory of the profiles. */
 #include <string.h>
 
-#include "aes_gcm.h"
+#include "sirfa/aes_gcm.h"
 #include "check.h"
 #include "sim_store.h"
 
