@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.2] - 2026-12-25
+
+### Changed
+- The description of the protocol has the limits of all the settings and says when the reader saves them.
+
 ## [0.10.1] - 2026-12-25
 
 ### Changed
