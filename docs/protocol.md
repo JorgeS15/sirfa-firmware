@@ -106,17 +106,17 @@ The flags of a point are the sum of:
 
 ## Settings
 
-`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`, `tx_agc`, `tx_att_db`, `rx_agc`, `rx_att_db`, `language`, `identify_margin` (0 to 1, 0 turns the check off), `privacy`
+`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm` (-20 to 13), `rx_target_dbm` (-55 to -5), `rf_idle_minutes` (0 to 60, 0 keeps the RF chain on), `brightness_pct` (5 to 100), `tx_agc`, `tx_att_db`, `rx_agc`, `rx_att_db`, `language`, `identify_margin` (0 to 1, 0 turns the check off), `privacy`
 
 With `tx_agc` at 1, the TX attenuator follows the detector to reach `tx_target_dbm` at the antenna. At 0 it stays at `tx_att_db` (6.5 to 31.5 dB, steps of 0.5) and the level changes with the frequency. `rx_agc`, `rx_target_dbm` and `rx_att_db` (0 to 63 dB, steps of 1) do the same for RX. `tx_dbm` in `*POINT` is always the measured level. `language` is the one of the screen: 0 for English and 1 for Portuguese. `privacy` at 1 hides the responses on the screen only: the events and `PROFILE` do not change.
 
-They go back to their defaults when the reader restarts, until the firmware saves them in the flash.
+The reader saves them in the external flash 2 seconds after the last change, when no measurement is running, and keeps them after a restart. The simulated reader starts with the defaults.
 
 ## Example
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.7.1 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
+< OK protocol=1 firmware=0.10.2 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
 < *RF off none none
 > RF ON
 < OK
