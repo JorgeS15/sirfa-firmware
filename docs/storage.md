@@ -30,5 +30,5 @@ What it does not cover:
 
 - An old copy of a sector, written back to the same slot, is accepted.
 - `PROFILE` sends the profile to the PC without encryption.
-- The place of the key on the board is not decided yet. The protection is only as good as that place.
+- The place of the key on the board is not decided yet, and the protection is only as good as that place. Proposal: keep it wrapped by the STSAFE-A110, as a local envelope (datasheet DS13039, section 3.2). The key of the envelope never leaves that chip. The STM32 still has to hold the two host keys that pair it with the STSAFE-A110, and the unwrapped key while it runs, so its own memory must be protected too.
 - The report also plans signed profiles. A profile of 2001 points leaves 2 bytes free in the sector, so a signature would need another sector or fewer points.

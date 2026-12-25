@@ -6,6 +6,10 @@
 
 #define SETTINGS_MAX_SWEEPS 10U
 
+/* Smallest fixed attenuation of TX. In the RF budget tool, with the highest gain
+ * of each part, it keeps the amplifier below 19.8 dBm, its typical P1dB at 8 GHz. */
+#define SETTINGS_MIN_TX_ATT_DB 6.5f
+
 typedef struct {
     /* Register tag. The profile keeps these, and Verify tag uses them. */
     sirfa_range_t register_range;
@@ -28,7 +32,7 @@ typedef struct {
      * target at each point. Without it, they stay at a fixed attenuation. */
     bool tx_agc;
     float tx_target_dbm; /* at the TX antenna */
-    float tx_att_db;     /* 0 to 31.5, in steps of 0.5 */
+    float tx_att_db;     /* SETTINGS_MIN_TX_ATT_DB to 31.5, in steps of 0.5 */
     bool rx_agc;
     float rx_target_dbm; /* at the RX detector */
     float rx_att_db;     /* 0 to 63, in steps of 1 */

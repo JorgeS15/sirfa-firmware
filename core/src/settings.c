@@ -27,9 +27,10 @@ settings_t settings_default(void)
         .tx_target_dbm = 13.0f,
         .tx_att_db = 10.0f,
         .rx_agc = true,
-        /* The report uses -54.5 dBm, only 0.5 dB above the range of the AD8318 at
-         * 8 GHz (-55 dBm). Weaker signals are read without attenuation. */
-        .rx_target_dbm = -50.0f,
+        /* From the RF budget tool: every signal from -60 to -20 dBm at the antenna
+         * reaches it. The range of the AD8318 at 8 GHz starts at -55 dBm, with an
+         * error of 3 dB, so it has to be checked with measurements. */
+        .rx_target_dbm = -54.5f,
         .rx_att_db = 10.0f,
         .rf_idle_minutes = 5,
         .brightness_pct = 80,
@@ -49,6 +50,7 @@ bool settings_valid(const settings_t *s)
            s->rx_target_dbm >= -55.0f && s->rx_target_dbm <= -5.0f &&
            s->identify_margin >= 0.0f && s->identify_margin <= 1.0f &&
            attenuation_valid(s->tx_att_db, ATT_STEP_DB) &&
+           s->tx_att_db >= SETTINGS_MIN_TX_ATT_DB &&
            attenuation_valid(s->rx_att_db, 2.0f * ATT_STEP_DB) && s->language <= 1U &&
            s->rf_idle_minutes <= 60U && s->brightness_pct >= 5U && s->brightness_pct <= 100U;
 }

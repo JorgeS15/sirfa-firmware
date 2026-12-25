@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1] - 2026-12-25
+
+### Changed
+- The default target of the RX detector is -54.5 dBm, the value of the RF budget tool, instead of -50 dBm.
+- The fixed attenuation of TX is at least 6.5 dB, so that the amplifier stays below its P1dB when the AGC is off.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added
