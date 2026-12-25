@@ -145,12 +145,14 @@ static void reply_settings(console_t *c)
     reply(c,
           "OK start_hz=%" PRIu64 " stop_hz=%" PRIu64 " step_hz=%" PRIu64
           " register_samples=%u register_sweeps=%u verify_threshold=%.4f verify_samples=%u verify_sweeps=%u min_usable_pct=%u tx_target_dbm=%.2f"
-          " rx_target_dbm=%.2f rf_idle_minutes=%u brightness_pct=%u",
+          " rx_target_dbm=%.2f rf_idle_minutes=%u brightness_pct=%u tx_agc=%d tx_att_db=%.1f"
+          " rx_agc=%d rx_att_db=%.1f language=%u",
           s->register_range.start_hz, s->register_range.stop_hz, s->register_range.step_hz,
           s->register_samples, s->register_sweeps, (double)s->verify_threshold, s->verify_samples,
           s->verify_sweeps, s->min_usable_pct,
           (double)s->tx_target_dbm, (double)s->rx_target_dbm, s->rf_idle_minutes,
-          s->brightness_pct);
+          s->brightness_pct, s->tx_agc ? 1 : 0, (double)s->tx_att_db, s->rx_agc ? 1 : 0,
+          (double)s->rx_att_db, s->language);
 }
 
 /* Takes pairs, because changing the range may need more than one key at once. */
@@ -182,9 +184,26 @@ static void command_set(console_t *c, char *rest)
             s.rx_target_dbm = real;
             continue;
         }
+        if (strcmp(key, "tx_att_db") == 0) {
+            s.tx_att_db = real;
+            continue;
+        }
+        if (strcmp(key, "rx_att_db") == 0) {
+            s.rx_att_db = real;
+            continue;
+        }
         if (!parse_number(word, &number)) {
             reply(c, "ERR arg");
             return;
+        }
+        const bool agc = strcmp(key, "tx_agc") == 0 || strcmp(key, "rx_agc") == 0;
+        if (agc) {
+            if (number > 1U) {
+                reply(c, "ERR arg");
+                return;
+            }
+            *(key[0] == 't' ? &s.tx_agc : &s.rx_agc) = number == 1U;
+            continue;
         }
         /* The narrow fields must not wrap around into a valid value. */
         const uint16_t narrow = (number > UINT16_MAX) ? UINT16_MAX : (uint16_t)number;
@@ -207,6 +226,8 @@ static void command_set(console_t *c, char *rest)
             s.verify_samples = narrow;
         } else if (strcmp(key, "rf_idle_minutes") == 0) {
             s.rf_idle_minutes = narrow;
+        } else if (strcmp(key, "language") == 0) {
+            s.language = byte;
         } else if (strcmp(key, "brightness_pct") == 0) {
             s.brightness_pct = byte;
         } else {

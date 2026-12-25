@@ -88,13 +88,15 @@ The flags of a point are the sum of:
 |---|---|
 | 1 | The synthesizer locked |
 | 2 | No lock after two attempts |
-| 4 | TX level outside the window |
-| 8 | RX level outside the window |
+| 4 | TX level outside the window of the AGC |
+| 8 | RX level outside the window of the AGC |
 | 16 | A detector is outside its specified range. The point is not used in profiles |
 
 ## Settings
 
-`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`
+`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`, `tx_agc`, `tx_att_db`, `rx_agc`, `rx_att_db`, `language`
+
+With `tx_agc` at 1, the TX attenuator follows the detector to reach `tx_target_dbm` at the antenna. At 0 it stays at `tx_att_db` (0 to 31.5 dB, steps of 0.5) and the level changes with the frequency. `rx_agc`, `rx_target_dbm` and `rx_att_db` (0 to 63 dB, steps of 1) do the same for RX. `tx_dbm` in `*POINT` is always the measured level. `language` is the one of the screen: 0 for English and 1 for Portuguese.
 
 They go back to their defaults when the reader restarts, until the firmware saves them in the flash.
 
@@ -102,7 +104,7 @@ They go back to their defaults when the reader restarts, until the firmware save
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.5.0 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
+< OK protocol=1 firmware=0.6.0 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
 < *RF off none none
 > RF ON
 < OK

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Simulador do leitor SIRFA</title>
-<meta name="claude:search" content="Simulador interativo do ecrã tátil de 800 × 480 do leitor SIRFA. A pessoa carrega nos botões para ligar a cadeia RF, registar e validar tags, usar o controlo manual e mudar as definições. A lógica é o firmware real, compilado para o navegador. Fundo azul-escuro, ecrã branco e traço magenta; protótipo de interface.">
+<meta name="claude:search" content="Simulador interativo do ecrã tátil de 800 × 480 do leitor SIRFA. A pessoa carrega nos botões para ligar a cadeia RF, registar e validar tags, usar o controlo manual, mudar as definições, ligar e desligar o AGC e trocar entre inglês e português. A lógica é o firmware real, compilado para o navegador. Fundo azul-escuro, ecrã branco e traço magenta; protótipo de interface.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap">
 <style>
@@ -38,6 +38,7 @@ h2{font-size:22px;margin:0 0 6px}.notes p,.notes ol{margin:0;padding:0}.notes ol
 .top{height:60px;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:0 14px}
 .top h3{font-size:24px;font-weight:700;margin:0;flex:1}
 .back{height:48px;width:92px;background:#ffffff24}
+.half{display:grid;grid-template-columns:1fr 1fr;gap:10px}.half .field{padding:0 12px;font-size:16px}.half .field b{font-size:17px;white-space:nowrap}.set .field[data-on=true]{background:var(--soft)}.lang{height:48px;width:64px;background:#ffffff24}
 .pill{height:34px;border-radius:17px;padding:0 16px;display:grid;place-items:center;font-size:16px;font-weight:600;background:#ffffff24}
 .pill.s2{background:#fff;color:var(--navy)}.pill.s3{background:var(--mag)}.pill.s4{background:#ffd34d;color:#332500}
 .stop{height:50px;width:130px;background:var(--mag);font-size:22px;letter-spacing:.04em;box-shadow:0 0 0 2px #fff}
@@ -97,7 +98,7 @@ h2{font-size:22px;margin:0 0 6px}.notes p,.notes ol{margin:0;padding:0}.notes ol
   </div>
 </div>
 <div class="notes"><div class="wrap">
-  <div><h2>Para experimentar</h2><ol><li>Liga a cadeia RF e valida a Tag A com a Tag A entre as antenas.</li><li>Troca para a Tag B e valida outra vez o perfil da Tag A.</li><li>Regista a Tag C e muda o número de varrimentos em Settings.</li><li>Tira o jack a meio de uma medição.</li></ol></div>
+  <div><h2>Para experimentar</h2><ol><li>Liga a cadeia RF e valida a Tag A com a Tag A entre as antenas.</li><li>Troca para a Tag B e valida outra vez o perfil da Tag A.</li><li>Regista a Tag C e muda o número de varrimentos em Settings.</li><li>Desliga o AGC de TX no controlo manual e vê a potência mudar com a frequência.</li><li>Tira o jack a meio de uma medição.</li></ol></div>
   <div><h2>O que é firmware</h2><p>A cadeia RF, os varrimentos, o controlo de nível, a NCC, a memória cifrada, as definições e os tempos previstos são o código do repositório. O desenho do ecrã é um protótipo desta página e ainda não existe no STM32.</p></div>
   <div><h2>O que é inventado</h2><p>As tags e o percurso entre as antenas. Os valores de NCC e as curvas não dizem nada sobre tags reais. O tempo por leitura (1 µs) e por ponto só ficam certos quando forem medidos na placa.</p></div>
 </div></div>
@@ -117,9 +118,9 @@ const outs=['TX','RF8','RF16','RF32'], limits=['4000 to 8000 MHz','62.5 to 8000 
 const presets=[[5000,4000,8000,10],[1000,1000,4000,10],[12000,8000,16000,20],[24000,16000,32000,40]];
 /* index in web_setting(), label, unit, factor, decimals, hint */
 const settings={
-  Register:[[0,'Start','MHz',1e6,3,'4000 to 8000 MHz'],[1,'Stop','MHz',1e6,3,'4000 to 8000 MHz'],[2,'Step','MHz',1e6,3,'At most 2001 points'],[3,'Readings per point','',1,0,'1 to 1024'],[4,'Sweeps','',1,0,'1 to 10']],
+  Register:[[0,'From','MHz',1e6,3,'4000 to 8000 MHz'],[1,'To','MHz',1e6,3,'4000 to 8000 MHz'],[2,'Step','MHz',1e6,3,'At most 2001 points'],[3,'Readings per point','',1,0,'1 to 1024'],[4,'Sweeps','',1,0,'1 to 10']],
   Verify:[[5,'PASS threshold','',1,3,'NCC from 0 to 1'],[6,'Readings per point','',1,0,'1 to 1024'],[7,'Sweeps','',1,0,'1 to 10'],[8,'Usable points','%',1,0,'50 to 100 %']],
-  General:[[9,'TX level','dBm',1,1,'-20 to 13 dBm'],[10,'RX detector','dBm',1,1,'-55 to -5 dBm'],[11,'RF auto-off','min',1,0,'0 to 60 min, 0 = never'],[12,'Brightness','%',1,0,'5 to 100 %']],
+  General:[[13,'TX AGC'],[9,'TX power','dBm',1,1,'-20 to 13 dBm'],[14,'TX attenuation','dB',1,1,'0 to 31.5 dB, steps of 0.5'],[15,'RX AGC'],[10,'RX target','dBm',1,1,'-55 to -5 dBm'],[16,'RX attenuation','dB',1,0,'0 to 63 dB, steps of 1'],[11,'RF auto-off','min',1,0,'0 to 60 min, 0 = never'],[12,'Brightness','%',1,0,'5 to 100 %']],
 };
 const icons={
   register:'<path d="M8 40c6 0 6-22 12-22s5 16 11 16 5-26 13-26"/><path d="M8 48h36"/>',
@@ -129,6 +130,33 @@ const icons={
 };
 let f, mem, seen='', last=0, speed=1, pending=null, faulted=false;
 const ui={view:'home',name:'',slot:-1,over:null,tab:'tone',out:0,man:presets.map((p)=>[...p,1000]),shown:0};
+
+/* Only one of the two counts: the target with the AGC, the attenuation without it. */
+const shown=(r)=>!({9:!f.web_setting(13),14:f.web_setting(13),10:!f.web_setting(15),16:f.web_setting(15)}[r[0]]);
+const isAgc=(i)=>i===13||i===15;
+
+/* ---- Portuguese ---- */
+const pt={
+  'SIRFA':'SIRFA','Back':'Voltar','STOP':'STOP','RF off':'RF desligada','Starting':'A ligar','RF ready':'RF pronta','Emitting':'A emitir','RF fault':'Falha na RF',
+  'RF chain':'Cadeia RF','Off':'Desligada','Ready':'Pronta','Fault':'Falha','ON':'Ligado','OFF':'Desligado','No signal can come out.':'Não sai nenhum sinal.','Turning the supplies on…':'A ligar as alimentações…','Supplies on, outputs silent.':'Alimentações ligadas, saídas sem sinal.','Confirm the fault first.':'Confirma primeiro a falha.',
+  'Turn RF on':'Ligar RF','Turn RF off':'Desligar RF','Register tag':'Registar tag','Save its response':'Guardar a resposta','Verify tag':'Validar tag','Compare with a profile':'Comparar com um perfil','Manual control':'Controlo manual','Tone or sweep':'Tom ou varrimento','Settings':'Definições','Sweeps, readings, levels':'Varrimentos, leituras, níveis',
+  'Name':'Nome','Change settings':'Mudar definições','Expected time':'Tempo previsto','Keep the tag still between the antennas.':'Mantém a tag parada entre as antenas.','Start':'Iniciar','Compare with':'Comparar com','Delete profile':'Apagar perfil','No profiles yet':'Ainda não há perfis','Register a tag first.':'Regista primeiro uma tag.',
+  'Tone':'Tom','Linear sweep':'Varrimento linear','Frequency':'Frequência','From':'Início','To':'Fim','Step':'Passo','Time per point':'Tempo por ponto','Output':'Saída','Range not valid':'Gama inválida',
+  'TX AGC':'AGC de TX','RX AGC':'AGC de RX','TX power':'Potência TX','TX attenuation':'Atenuação TX','RX target':'Alvo RX','RX attenuation':'Atenuação RX','RF auto-off':'Desligar RF','Brightness':'Brilho','Language':'Idioma',
+  'Register':'Registar','Verify':'Validar','General':'Geral','Readings per point':'Leituras/ponto','Sweeps':'Varrimentos','PASS threshold':'Limiar PASS','Usable points':'Pontos válidos',
+  'Again':'Repetir','Home':'Início','No result':'Sem resultado','Stopped':'Parado','The output is silent.':'A saída está sem sinal.','Too few points could be read, so there is no result.':'Leram-se poucos pontos, por isso não há resultado.','Stopped. Nothing was saved.':'Parado. Nada foi guardado.','The RF chain failed during the measurement.':'A cadeia RF falhou durante a medição.','The synthesizer lost its lock.':'O sintetizador perdeu o lock.','The memory is full or failed. The profile was not saved.':'A memória está cheia ou falhou. O perfil não foi guardado.',
+  'PASS':'PASS','FAIL':'FAIL','Profile':'Perfil','Measured':'Medido','Not saved':'Não guardado','Sweep finished':'Varrimento concluído','This output has no detector, so there is no graph.':'Esta saída não tem detetor, por isso não há gráfico.',
+  'The RF chain is off':'A cadeia RF está desligada','Turn it on and start?':'Ligar e iniciar?','Turn on':'Ligar','Cancel':'Cancelar','Delete':'Apagar','The profile cannot be recovered.':'O perfil não pode ser recuperado.','Confirm':'Confirmar','Clear':'Limpar','Shift':'Shift','Space':'Espaço','Name, up to 23 characters':'Nome, até 23 caracteres',
+  'The power input was lost. Connect the jack or a USB-C source of 3 A. The RF chain is off.':'Perdeu-se a alimentação. Liga o jack ou uma fonte USB-C de 3 A. A cadeia RF está desligada.','A supply of the RF chain failed. The RF chain is off.':'Falhou uma alimentação da cadeia RF, que está desligada.','The synthesizer did not lock. The RF chain is off.':'O sintetizador não fez lock. A cadeia RF está desligada.',
+  'Waiting for the lock…':'À espera do lock…','On until STOP':'Ligada até STOP','At most 2001 points':'No máximo 2001 pontos','NCC from 0 to 1':'NCC de 0 a 1','0 to 60 min, 0 = never':'0 a 60 min, 0 = nunca','saved':'guardada',
+};
+const ptParts=[[/^Not possible\. /,'Não é possível. '],[/At most 2001 points/,'No máximo 2001 pontos'],[/NCC from 0/,'NCC de 0'],[/= never/,'= nunca'],[/^About /,'Cerca de '],[/ to /g,' a '],[/, step /,', passo '],[/^Step /,'Passo '],[/ sweeps?\b/,(m)=>m.endsWith('s')?' varrimentos':' varrimento'],[/ readings per point\. The mean is saved\./,' leituras por ponto. Guarda-se a média.'],[/ points?$/,' pontos'],[/^with$/,'com'],[/ output$/,' (saída)'],[/^Sweep (\d+) of (\d+)/,'Varrimento $1 de $2'],[/^(.*) left$/,'Faltam $1'],[/^Slot (\d+), mean of/,'Lugar $1, média de'],[/^Threshold/,'Limiar'],[/^On until STOP, (.*) at the antenna/,'Ligada até STOP, $1 na antena'],[/, steps of /,', passos de '],[/^Multiple of/,'Múltiplo de'],[/^(Register|Verify|General): (.*)$/,(m,a,b)=>pt[a]+': '+(pt[b]||b)]];
+const tr=(t)=>f.web_setting(17)?(pt[t]||ptParts.reduce((x,[a,b])=>x.replace(a,b),t)):t;
+const translate=(root)=>{
+  if(!f.web_setting(17))return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  while(w.nextNode()){const n=w.currentNode,t=n.data.trim();if(t&&!n.parentElement.closest('.own'))n.data=n.data.replace(t,()=>tr(t))}
+};
 
 /* ---- Firmware ---- */
 const rf=()=>f.web_get(0), task=()=>f.web_get(2), result=()=>f.web_get(3);
@@ -162,19 +190,22 @@ const graph=(h,start,step,n,curves,total)=>{
   return `<svg class="graph" viewBox="0 0 ${W} ${h}" height="${h}" role="img" aria-label="Relative magnitude in dB against frequency"><text x="0" y="${T+(h-T-B)/2}" transform="rotate(-90 12 ${T+(h-T-B)/2})" text-anchor="middle">dB</text>${s}</svg>`;
 };
 const top=(title,back)=>`<div class="top">${back&&!task()?'<button class="back" data-a="go:'+back+'">Back</button>':''}<h3>${title}</h3><span class="pill s${rf()}">${rfText[rf()]}</span>${task()?'<button class="stop" data-a="stop">STOP</button>':''}</div>`;
-const field=(label,value,a)=>`<button class="field" data-a="${a}"><span>${label}</span><b>${esc(value)}</b></button>`;
+const field=(label,value,a,own)=>`<button class="field" data-a="${a}"><span>${label}</span><b ${own?'class="own"':''}>${esc(value)}</b></button>`;
+const agc=(i,label)=>`<button class="field" data-on="${!!f.web_setting(i)}" aria-pressed="${!!f.web_setting(i)}" data-a="agc:${i}"><span>${label}</span><b>${f.web_setting(i)?'ON':'OFF'}</b></button>`;
+const row=(k,r)=>isAgc(r[0])?agc(r[0],r[1]):field(r[1],num(f.web_setting(r[0])/r[3],r[4])+(r[2]?' '+r[2]:''),`set:${k}:${r[0]}`);
+const levels=()=>'<div class="half">'+settings.General.filter((r)=>[13,9,14].includes(r[0])&&shown(r)).map((r)=>row('General',r)).join('')+'</div>';
 
 const views={
   home(){
     const s=rf(),on=s!==OFF;
     const tile=(v,t,sub)=>`<button class="sec" data-a="go:${v}"><svg viewBox="0 0 52 52">${icons[v]}</svg><span>${t}<small class="mute">${sub}</small></span></button>`;
     const say=['No signal can come out.','Turning the supplies on…','Supplies on, outputs silent.','','Confirm the fault first.'][s];
-    return top('SIRFA')+`<div class="main home"><div class="rf"><span class="mute">RF chain</span><div class="big">${['Off','Starting','Ready','Emitting','Fault'][s]}</div><span>${say}</span><button class="${on?'bad':'pri'}" data-a="${on?'off':'on'}">${on?'Turn RF off':'Turn RF on'}</button></div>`+
+    return top('SIRFA').replace('</h3>','</h3><button class="lang" data-a="lang" aria-label="'+(f.web_setting(17)?'Mudar para inglês':'Change to Portuguese')+'">'+(f.web_setting(17)?'EN':'PT')+'</button>')+`<div class="main home"><div class="rf"><span class="mute">RF chain</span><div class="big">${['Off','Starting','Ready','Emitting','Fault'][s]}</div><span>${say}</span><button class="${on?'bad':'pri'}" data-a="${on?'off':'on'}">${on?'Turn RF off':'Turn RF on'}</button></div>`+
       tile('register','Register tag','Save its response')+tile('verify','Verify tag','Compare with a profile')+tile('manual','Manual control','Tone or sweep')+tile('settings','Settings','Sweeps, readings, levels')+'</div>';
   },
   register(){
     const g=(i)=>f.web_setting(i);
-    return top('Register tag','home')+`<div class="main two"><div class="col">${field('Name',ui.name,'keyboard')}
+    return top('Register tag','home')+`<div class="main two"><div class="col">${field('Name',ui.name,'keyboard',1)}
       <p style="margin:6px 0 0"><b>${num(g(0)/1e9,3)} to ${num(g(1)/1e9,3)} GHz</b>, step ${num(g(2)/1e6,3)} MHz<br><span class="mute">${g(4)} sweep${g(4)>1?'s':''}, ${g(3)} readings per point. The mean is saved.</span></p>
       <div class="push"><button class="act sec" data-a="go:settings">Change settings</button></div></div>
       <div class="col"><span class="mute">Expected time</span><span class="big" style="font-size:34px;font-weight:700">${about(f.web_register_time())}</span><p class="mute" style="margin:0">Keep the tag still between the antennas.</p><button class="act pri push" style="height:96px" data-a="register">Start</button></div></div>`;
@@ -184,8 +215,8 @@ const views={
     if(!all.some((p)=>p.slot===ui.slot))ui.slot=all.length?all[0].slot:-1;
     const p=all.find((x)=>x.slot===ui.slot);
     if(p)f.web_profile(p.slot);
-    return top('Verify tag','home')+(p?`<div class="main two"><div class="list">${all.map((x)=>`<button data-a="slot:${x.slot}" aria-pressed="${x===p}"><span>${esc(x.name)}</span><small>${x.n} points</small></button>`).join('')}</div>
-      <div class="col"><span class="mute">Compare with</span><span class="big" style="font-size:28px;font-weight:700;overflow-wrap:anywhere">${esc(p.name)}</span><span>${num(f.web_profile_start()/1e9,3)} to ${num((f.web_profile_start()+(p.n-1)*f.web_profile_step())/1e9,3)} GHz<br>Step ${num(f.web_profile_step()/1e6,3)} MHz</span><span class="time">${about(f.web_verify_time())}</span>
+    return top('Verify tag','home')+(p?`<div class="main two"><div class="list">${all.map((x)=>`<button data-a="slot:${x.slot}" aria-pressed="${x===p}"><span class="own">${esc(x.name)}</span><small>${x.n} points</small></button>`).join('')}</div>
+      <div class="col"><span class="mute">Compare with</span><span class="big" style="font-size:28px;font-weight:700;overflow-wrap:anywhere" data-x><span class="own">${esc(p.name)}</span></span><span>${num(f.web_profile_start()/1e9,3)} to ${num((f.web_profile_start()+(p.n-1)*f.web_profile_step())/1e9,3)} GHz<br>Step ${num(f.web_profile_step()/1e6,3)} MHz</span><span class="time">${about(f.web_verify_time())}</span>
       <button class="act sec push" data-a="askdelete">Delete profile</button><button class="act pri" style="height:96px" data-a="verify">Start</button></div></div>`
       :`<div class="main"><div class="tone"><h3 style="margin:0;font-size:26px">No profiles yet</h3><p class="mute">Register a tag first.</p><button class="act pri" data-a="go:register">Register tag</button></div></div>`);
   },
@@ -193,16 +224,16 @@ const views={
     const m=ui.man[ui.out],hz=m.map((v)=>v*1e6),t=ui.tab==='sweep'?f.web_sweep_time(ui.out,hz[1],hz[2],hz[3],m[4]):1;
     return top('Manual control','home')+`<div class="main two"><div class="col">
       <div class="seg">${['tone','sweep'].map((x)=>`<button data-a="tab:${x}" aria-pressed="${ui.tab===x}">${x==='tone'?'Tone':'Linear sweep'}</button>`).join('')}</div>
-      ${ui.tab==='tone'?field('Frequency',num(m[0],3)+' MHz','man:0'):field('Start',num(m[1],3)+' MHz','man:1')+field('Stop',num(m[2],3)+' MHz','man:2')+field('Step',num(m[3],3)+' MHz','man:3')+(ui.out?field('Time per point',num(m[4]/1000,3)+' ms','man:4'):'')}</div>
+      ${ui.tab==='tone'?field('Frequency',num(m[0],3)+' MHz','man:0'):field('From',num(m[1],3)+' MHz','man:1')+field('To',num(m[2],3)+' MHz','man:2')+field('Step',num(m[3],3)+' MHz','man:3')+(ui.out?field('Time per point',num(m[4]/1000,3)+' ms','man:4'):'')}${ui.out?'':levels()}</div>
       <div class="col"><span class="mute">Output</span><div class="seg" style="grid-auto-flow:row;grid-template-columns:1fr 1fr">${outs.map((o,i)=>`<button data-a="out:${i}" aria-pressed="${ui.out===i}">${o}</button>`).join('')}</div>
-      <span class="mute">${limits[ui.out]}${ui.out?'':'<br>Level controlled at the antenna'}</span>${ui.tab==='sweep'?`<span class="time">${about(t)}</span>`:''}
+      <span class="mute">${limits[ui.out]}</span>${ui.tab==='sweep'?`<span class="time">${about(t)}</span>`:''}
       <button class="act pri push" style="height:96px" data-a="${ui.tab}" ${t>0?'':'disabled'}>Start</button></div></div>`;
   },
   settings(){
     const all=profiles();
     if(all.length)f.web_profile((all.find((p)=>p.slot===ui.slot)||all[0]).slot);
-    const time={Register:about(f.web_register_time()),Verify:all.length?about(f.web_verify_time())+`<br><span class="mute" style="font-size:14px;font-weight:500">with ${esc(readText())}</span>`:'',General:''};
-    return top('Settings','home')+`<div class="main set">${Object.entries(settings).map(([k,rows])=>`<div><h4>${k}</h4>${rows.map((r)=>field(r[1],num(f.web_setting(r[0])/r[3],r[4])+(r[2]?' '+r[2]:''),`set:${k}:${r[0]}`)).join('')}${time[k]?'<p><span class="mute" style="font-weight:500">Expected time</span><br>'+time[k]+'</p>':''}</div>`).join('')}</div>`;
+    const time={Register:about(f.web_register_time()),Verify:all.length?about(f.web_verify_time())+`<br><span class="mute" style="font-size:14px;font-weight:500">with <span class="own">${esc(readText())}</span></span>`:'',General:''};
+    return top('Settings','home')+`<div class="main set">${Object.entries(settings).map(([k,rows])=>`<div><h4>${k}</h4>${rows.filter(shown).map((r)=>row(k,r)).join('')}${time[k]?'<p><span class="mute" style="font-weight:500">Expected time</span><br>'+time[k]+'</p>':''}</div>`).join('')}</div>`;
   },
   run(){
     const k=task(),name={[REGISTER]:'Register tag',[VERIFY]:'Verify tag',[TONE]:'Manual control',[SWEEP]:'Manual control'}[k];
@@ -223,20 +254,21 @@ const views={
       return top(title,'home')+`<div class="main">${graph(268,start,step,n,[{y:cdb(f.web_profile_data(),n),color:'#0b1f4b',label:'Profile',w:5},{y:cdb(f.web_measured(),n),color:'#e0115f',label:'Measured'}])}${buttons(`<div class="big verdict" style="color:${ok?'var(--ok)':'var(--mag)'}">${ok?'PASS':'FAIL'}</div><div><b style="font-size:20px">NCC ${f.web_get(10).toFixed(3)}</b><br><span class="mute">Threshold ${num(f.web_setting(5),3)}</span></div>`)}</div>`;
     }
     const y=k===REGISTER?cdb(f.web_measured(),n):live(n);
-    return top(title,'home')+`<div class="main">${k===SWEEP&&ui.out?'<div class="tone" style="height:300px"><h3 style="margin:0;font-size:30px">Sweep finished</h3><p class="mute">This output has no detector, so there is no graph.</p></div>':graph(300,start,step,n,[{y,color:'#e0115f'}])}${buttons(`<div><b style="font-size:20px">${k===REGISTER?esc(ui.name)+' saved':n+' points'}</b><br><span class="mute">${k===REGISTER?'Slot '+f.web_get(12)+', mean of '+f.web_get(7)+' sweeps':'Not saved'}</span></div>`)}</div>`;
+    return top(title,'home')+`<div class="main">${k===SWEEP&&ui.out?'<div class="tone" style="height:300px"><h3 style="margin:0;font-size:30px">Sweep finished</h3><p class="mute">This output has no detector, so there is no graph.</p></div>':graph(300,start,step,n,[{y,color:'#e0115f'}])}${buttons(`<div><b style="font-size:20px">${k===REGISTER?'<span class="own">'+esc(ui.name)+'</span> saved':n+' points'}</b><br><span class="mute">${k===REGISTER?'Slot '+f.web_get(12)+', mean of '+f.web_get(7)+' sweeps':'Not saved'}</span></div>`)}</div>`;
   },
 };
 const overs={
   ask:(o)=>`<div class="box"><h3>${o.title}</h3><p>${o.text}</p><div class="row">${o.no?`<button class="act sec" data-a="close">${o.no}</button>`:''}<button class="act ${o.bad?'bad':'pri'}" data-a="yes">${o.yes}</button></div></div>`,
   pad:(o)=>`<div class="box pad"><span class="mute">${o.label}</span><div class="val"><span>${o.v||'&nbsp;'}</span><small class="mute" style="font-size:20px">${o.unit}</small></div><p class="err ${o.no?'no':''}">${o.no?'Not possible. ':''}${o.hint}</p>
     <div class="keys">${['7','8','9','⌫','4','5','6','Clear','1','2','3','Cancel','-','0','.','OK'].map((k)=>`<button data-a="pad:${k}" class="${k==='OK'?'pri':''}" ${k.length>1&&k!=='OK'?'style="font-size:18px"':''}>${k}</button>`).join('')}</div></div>`,
-  keyboard:(o)=>`<div class="box qw"><span class="mute">Name, up to 23 characters</span><div class="pad" style="width:auto;padding:0"><div class="val"><span>${esc(o.v)||'&nbsp;'}</span></div></div>${['1234567890','qwertyuiop','asdfghjkl-','zxcvbnm_.'].map((r)=>`<div class="r">${[...r].map((c)=>`<button data-a="key:${o.up?c.toUpperCase():c}">${o.up?c.toUpperCase():c}</button>`).join('')}</div>`).join('')}
+  keyboard:(o)=>`<div class="box qw"><span class="mute">Name, up to 23 characters</span><div class="pad" style="width:auto;padding:0"><div class="val"><span class="own">${esc(o.v)||'&nbsp;'}</span></div></div>${['1234567890','qwertyuiop','asdfghjkl-','zxcvbnm_.'].map((r)=>`<div class="r">${[...r].map((c)=>`<button data-a="key:${o.up?c.toUpperCase():c}">${o.up?c.toUpperCase():c}</button>`).join('')}</div>`).join('')}
     <div class="r"><button data-a="key:up" aria-pressed="${o.up}">Shift</button><button class="wide" data-a="key:space" aria-label="Space">Space</button><button data-a="key:del">⌫</button><button data-a="close" style="font-size:18px">Cancel</button><button class="pri" data-a="key:ok">OK</button></div></div>`,
 };
 const render=()=>{
   const list=scr.querySelector('.list'),y=list?list.scrollTop:0;
   const v=task()?'run':ui.view;
   scr.innerHTML=views[v]()+(ui.over?`<div class="over">${overs[ui.over.kind](ui.over)}</div>`:'');
+  scr.lang=f.web_setting(17)?'pt':'en';translate(scr);
   const now=scr.querySelector('.list');if(now)now.scrollTop=y;
   $('dim').style.opacity=(1-f.web_setting(12)/100)**2*0.85;
   progress();
@@ -244,7 +276,7 @@ const render=()=>{
 const progress=()=>{
   const k=task();if(!k)return;
   const n=f.web_get(5),i=f.web_get(4),sw=f.web_get(6),of=f.web_get(7),start=f.web_get(8),step=f.web_get(9);
-  const set=(id,t)=>{const e=$(id);if(e&&e.textContent!==t)e.textContent=t};
+  const set=(id,t)=>{const e=$(id);if(e){t=tr(t);if(e.textContent!==t)e.textContent=t}};
   if(k===TONE){set('where',!i?'Waiting for the lock…':ui.out?'On until STOP':'On until STOP, '+f.web_get(13).toFixed(1)+' dBm at the antenna');return}
   const part=((sw-1)*n+i)/(of*n);
   $('fill').style.width=part*100+'%';
@@ -255,7 +287,7 @@ const progress=()=>{
   if(p&&(i||sw===1)){
     const curves=[{y:i?live(n):[],color:'#e0115f'}];
     if(k===VERIFY)curves.unshift({y:cdb(f.web_profile_data(),n),color:'#0b1f4b',label:'Profile',w:5}),curves[1].label='Measured';
-    p.innerHTML=graph(320,start,step,n,curves);
+    p.innerHTML=graph(320,start,step,n,curves);translate(p);
   }
 };
 
@@ -272,16 +304,18 @@ const actions={
   go(v){ui.view=v;if(v==='register')ui.name=nextName()},
   on(){f.web_rf(1)}, off(){f.web_rf(0)}, stop(){f.web_stop()},
   close(){ui.over=null},
+  lang(){f.web_set(17,1-f.web_setting(17))},
+  agc(i){f.web_set(+i,1-f.web_setting(+i))},
   yes(){const o=ui.over;ui.over=null;o.run()},
   slot(s){ui.slot=+s}, tab(t){ui.tab=t}, out(o){ui.out=+o},
   register(){start(()=>f.web_register_time(),()=>{writeText(ui.name);return f.web_register()})},
   verify(){start(()=>{f.web_profile(ui.slot);return f.web_verify_time()},()=>f.web_verify(ui.slot))},
   tone(){start(()=>1,()=>f.web_tone(ui.out,Math.round(ui.man[ui.out][0]*1e6)))},
   sweep(){const m=ui.man[ui.out],a=[ui.out,m[1]*1e6,m[2]*1e6,m[3]*1e6,m[4]];start(()=>f.web_sweep_time(...a),()=>f.web_sweep(...a))},
-  askdelete(){const p=profiles().find((x)=>x.slot===ui.slot);ui.over={kind:'ask',title:'Delete '+esc(p.name)+'?',text:'The profile cannot be recovered.',no:'Cancel',yes:'Delete',bad:true,run(){f.web_delete(p.slot)}}},
+  askdelete(){const p=profiles().find((x)=>x.slot===ui.slot);ui.over={kind:'ask',title:'<span>Delete</span> <span class="own">'+esc(p.name)+'</span>?',text:'The profile cannot be recovered.',no:'Cancel',yes:'Delete',bad:true,run(){f.web_delete(p.slot)}}},
   man(i){
     i=+i;const m=ui.man[ui.out],ms=i===4;
-    pad(['Frequency','Start','Stop','Step','Time per point'][i],ms?'ms':'MHz',ms?m[4]/1000:m[i],ms?'0 to 10000 ms':i===3?'Multiple of '+[0.01,0.01,0.02,0.04][ui.out]+' MHz':limits[ui.out],(v)=>{
+    pad(['Frequency','From','To','Step','Time per point'][i],ms?'ms':'MHz',ms?m[4]/1000:m[i],ms?'0 to 10000 ms':i===3?'Multiple of '+[0.01,0.01,0.02,0.04][ui.out]+' MHz':limits[ui.out],(v)=>{
       const lim=[[4000,8000],[62.5,8000],[8000,16000],[16000,32000]][ui.out];
       if(ms?v<0||v>10000:i===3?!(v>0):v<lim[0]||v>lim[1])return false;
       m[i]=ms?Math.round(v*1000):v;return true});

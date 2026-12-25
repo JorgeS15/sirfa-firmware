@@ -376,8 +376,67 @@ static void test_average(void)
     CHECK(!store_used(&store, 2));
 }
 
+/* Without AGC the attenuators stay where the user put them. */
+static unsigned moved;
+
+static void watch_fixed(void *user, uint32_t index, const sweep_point_t *p)
+{
+    (void)user;
+    (void)index;
+    const double f = (double)p->freq_hz / 1e9;
+    if (sim.tx_lines != att_code_to_lines(14) || sim.rx_lines != att_code_to_lines(5) ||
+        p->tx_code != 14U || p->rx_code != 5U || p->flags != POINT_VALID ||
+        fabs((double)p->tx_dbm - sim_tx_dbm(&sim)) > 0.25 ||
+        fabs((double)p->response_db - sim_path_db(&sim, f)) > 0.35) {
+        moved++;
+    }
+}
+
+static void test_without_agc(void)
+{
+    turn_on();
+    register_tag();
+    settings_t s = reader.settings;
+    s.tx_agc = false;
+    s.tx_att_db = 7.0f;
+    s.rx_agc = false;
+    s.rx_att_db = 5.0f;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    reader.on_point = watch_fixed;
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(moved, 0);
+    CHECK_EQ(reader.result, RESULT_PASS); /* the response does not depend on the level */
+    check_silent();
+
+    /* A profile made without the AGC is verified with it. */
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(store_load(&store, (uint32_t)reader.saved_slot, &stored), SIRFA_OK);
+    CHECK_EQ(stored.tx_target_cdbm, PROFILE_NO_DATA);
+    CHECK_EQ(reader_apply_settings(&reader, &(settings_t){0}), SIRFA_ERR_ARG);
+    s = settings_default();
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    reader.on_point = watch;
+    wrong_points = 0;
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(wrong_points, 0);
+    CHECK_EQ(reader.result, RESULT_PASS);
+
+    /* Too much fixed attenuation: the detector is out of its range. */
+    s.rx_agc = false;
+    s.rx_att_db = 63.0f;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.result, RESULT_NO_DATA);
+    CHECK_EQ(sim.violations, 0);
+}
+
 int main(void)
 {
+    test_without_agc();
     test_memory();
     test_average();
     test_register_and_verify();

@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "sirfa/attenuator.h"
+
 static bool enough_points(const reader_t *r, size_t usable)
 {
     return usable >= 2U &&
@@ -107,8 +109,12 @@ static sweep_config_t base_config(const reader_t *r)
     return (sweep_config_t){
         .output = SIRFA_OUT_TX,
         .range = r->settings.register_range,
+        .tx_agc = r->settings.tx_agc,
+        .rx_agc = r->settings.rx_agc,
         .tx_target_dbm = r->settings.tx_target_dbm,
         .rx_target_dbm = r->settings.rx_target_dbm,
+        .tx_code = (uint8_t)(r->settings.tx_att_db / ATT_STEP_DB),
+        .rx_code = (uint8_t)(r->settings.rx_att_db / (2.0f * ATT_STEP_DB)),
         .samples = r->settings.register_samples,
     };
 }
@@ -125,7 +131,7 @@ static void prepare_measured(reader_t *r, const sweep_config_t *cfg, const char 
     m->count = (uint16_t)r->sweep.count;
     /* The last point, which may be below the stop frequency. */
     m->range.stop_hz = m->range.start_hz + (m->count - 1U) * m->range.step_hz;
-    m->tx_target_cdbm = profile_encode_db(cfg->tx_target_dbm);
+    m->tx_target_cdbm = cfg->tx_agc ? profile_encode_db(cfg->tx_target_dbm) : PROFILE_NO_DATA;
     m->samples = cfg->samples;
     m->sweeps = r->sweeps;
     for (size_t i = 0; i < m->count; i++) {
@@ -155,7 +161,9 @@ sirfa_status_t reader_verify(reader_t *r, const profile_t *profile)
     }
     sweep_config_t cfg = base_config(r);
     cfg.range = profile->range;
-    cfg.tx_target_dbm = (float)profile->tx_target_cdbm / 100.0f;
+    if (profile->tx_target_cdbm != PROFILE_NO_DATA) {
+        cfg.tx_target_dbm = (float)profile->tx_target_cdbm / 100.0f;
+    }
     cfg.samples = r->settings.verify_samples;
     const sirfa_status_t status = start(r, TASK_VERIFY, &cfg);
     if (status == SIRFA_OK) {

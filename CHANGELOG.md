@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] - 2026-12-25
+
+### Added
+- The AGC of TX and the one of RX can be turned off. The attenuators then stay at a fixed attenuation.
+- Setting for the language of the screen, English or Portuguese.
+- The simulator of the screen has the AGC, the output power and a button to change the language.
+
 ## [0.5.0] - 2026-12-25
 
 ### Added

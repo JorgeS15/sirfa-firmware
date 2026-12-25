@@ -20,13 +20,19 @@ typedef struct {
     /* Register and Verify need at least this share of usable points. */
     uint8_t min_usable_pct;
 
-    /* Levels */
+    /* Levels. With the AGC, the attenuators follow the detectors to reach the
+     * target at each point. Without it, they stay at a fixed attenuation. */
+    bool tx_agc;
     float tx_target_dbm; /* at the TX antenna */
+    float tx_att_db;     /* 0 to 31.5, in steps of 0.5 */
+    bool rx_agc;
     float rx_target_dbm; /* at the RX detector */
+    float rx_att_db;     /* 0 to 63, in steps of 1 */
 
     /* General */
     uint16_t rf_idle_minutes; /* the RF chain turns off; 0 = never */
     uint8_t brightness_pct;
+    uint8_t language; /* of the screen: 0 = English, 1 = Portuguese */
 } settings_t;
 
 settings_t settings_default(void);

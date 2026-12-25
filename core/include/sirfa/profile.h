@@ -18,7 +18,7 @@ typedef struct {
     char name[PROFILE_NAME_SIZE];
     uint8_t reader[PROFILE_READER_SIZE]; /* reader that made the profile */
     sirfa_range_t range;
-    int16_t tx_target_cdbm; /* 0.01 dBm */
+    int16_t tx_target_cdbm; /* 0.01 dBm, or PROFILE_NO_DATA without the TX AGC */
     uint16_t samples; /* conversions averaged at each point */
     uint8_t sweeps;   /* sweeps averaged */
     uint16_t count;

@@ -9,8 +9,8 @@
 /* Result flags of a point. */
 #define POINT_VALID 0x01U    /* the PLL locked and the levels were read */
 #define POINT_NO_LOCK 0x02U  /* no lock after two attempts */
-#define POINT_TX_LEVEL 0x04U /* TX level outside the window */
-#define POINT_RX_LEVEL 0x08U /* RX level outside the window */
+#define POINT_TX_LEVEL 0x04U /* TX level outside the window of the AGC */
+#define POINT_RX_LEVEL 0x08U /* RX level outside the window of the AGC */
 #define POINT_RANGE 0x10U    /* a detector is outside its specified range */
 
 typedef struct {
@@ -33,8 +33,12 @@ static inline bool sweep_point_usable(const sweep_point_t *p)
 typedef struct {
     sirfa_output_t output;
     sirfa_range_t range;
+    bool tx_agc;          /* false: tx_code stays fixed */
+    bool rx_agc;          /* false: rx_code stays fixed */
     float tx_target_dbm;  /* level at the TX antenna */
     float rx_target_dbm;  /* level at the RX detector */
+    uint8_t tx_code;
+    uint8_t rx_code;
     uint16_t samples;     /* conversions averaged in each reading */
     uint32_t dwell_us;    /* time on each point of the outputs without detector */
     bool hold;            /* keep the output on after the last point */

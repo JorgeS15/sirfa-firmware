@@ -163,6 +163,11 @@ double API(web_setting)(int which)
     case 10: return (double)draft.rx_target_dbm;
     case 11: return draft.rf_idle_minutes;
     case 12: return draft.brightness_pct;
+    case 13: return draft.tx_agc;
+    case 14: return (double)draft.tx_att_db;
+    case 15: return draft.rx_agc;
+    case 16: return (double)draft.rx_att_db;
+    case 17: return draft.language;
     default: return 0.0;
     }
 }
@@ -187,7 +192,12 @@ int API(web_set)(int which, double value)
     case 9: draft.tx_target_dbm = (float)value; break;
     case 10: draft.rx_target_dbm = (float)value; break;
     case 11: draft.rf_idle_minutes = (uint16_t)n; break;
-    default: draft.brightness_pct = byte; break;
+    case 12: draft.brightness_pct = byte; break;
+    case 13: draft.tx_agc = value != 0.0; break;
+    case 14: draft.tx_att_db = (float)value; break;
+    case 15: draft.rx_agc = value != 0.0; break;
+    case 16: draft.rx_att_db = (float)value; break;
+    default: draft.language = byte; break;
     }
     const sirfa_status_t status = reader_apply_settings(&reader, &draft);
     if (status != SIRFA_OK) {

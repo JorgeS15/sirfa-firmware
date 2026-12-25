@@ -22,7 +22,7 @@ typedef struct {
     size_t length;
     bool too_long;
 
-    char reply[384]; /* waits here while there is no room */
+    char reply[512]; /* waits here while there is no room */
     size_t reply_length;
 
     reader_task_t task; /* task whose events are being sent */

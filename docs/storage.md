@@ -13,7 +13,7 @@ Each profile takes one sector of 4 kB of the external flash (MX25LM51245G, 64 MB
 | 44 | 12 | Unique ID of the reader | yes |
 | 56 | 8 | Start frequency, Hz | yes |
 | 64 | 8 | Step, Hz | yes |
-| 72 | 2 | TX level, 0.01 dBm | yes |
+| 72 | 2 | TX level, 0.01 dBm (-32768 = made without the TX AGC) | yes |
 | 74 | 2 | Conversions averaged at each point | yes |
 | 76 | 2 n | Response of each point, 0.01 dB (-32768 = no reading) | yes |
 | 76 + 2 n | 16 | AES-GCM tag | |
