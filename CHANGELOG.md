@@ -3,7 +3,7 @@
 ## [0.10.1] - 2026-12-25
 
 ### Changed
-- The page of the simulator has the same look as the 3D view of the boards, a link to it, and is in English and Portuguese.
+- The page of the simulator has the same look as the 3D view of the boards, links to it and to the RF budget, and is in English and Portuguese.
 
 ## [0.10.0] - 2026-12-25
 
