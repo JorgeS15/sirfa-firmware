@@ -58,6 +58,16 @@ uint32_t sweep_point_count(sirfa_output_t output, const sirfa_range_t *range)
     return (count <= SIRFA_MAX_POINTS) ? (uint32_t)count : 0U;
 }
 
+uint64_t sweep_time_us(const sirfa_hal_t *hal, const sweep_config_t *cfg, uint32_t sweeps)
+{
+    /* The outputs without detector wait the dwell time instead of reading. */
+    const uint64_t rest_us = (cfg->output == SIRFA_OUT_TX)
+                                 ? (uint64_t)cfg->samples * hal->sample_ns / 1000U
+                                 : cfg->dwell_us;
+    return (uint64_t)sweeps * sweep_point_count(cfg->output, &cfg->range) *
+           (SWEEP_POINT_US + rest_us);
+}
+
 void sweep_init(sweep_t *s, const sirfa_hal_t *hal)
 {
     *s = (sweep_t){.hal = hal, .status = SWEEP_IDLE};

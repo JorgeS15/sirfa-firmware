@@ -336,8 +336,9 @@ static void command_hello(console_t *c)
     for (size_t i = 0; i < PROFILE_READER_SIZE; i++) {
         snprintf(id + 2U * i, 3, "%02x", c->reader->id[i]);
     }
-    reply(c, "OK protocol=%d firmware=%s reader=%s simulated=%d", CONSOLE_PROTOCOL, c->version, id,
-          c->simulated ? 1 : 0);
+    reply(c, "OK protocol=%d firmware=%s reader=%s simulated=%d point_us=%u sample_ns=%" PRIu32,
+          CONSOLE_PROTOCOL, c->version, id, c->simulated ? 1 : 0, SWEEP_POINT_US,
+          c->reader->sweep.hal->sample_ns);
 }
 
 static const char *fault_rail(const rf_chain_t *chain)

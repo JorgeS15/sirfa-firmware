@@ -10,7 +10,7 @@ Programs must ignore events they do not know and extra fields at the end of a li
 
 | Command | Reply or effect |
 |---|---|
-| `HELLO` | `OK protocol=1 firmware=<version> reader=<24 hex digits> simulated=<0 or 1>`. An `*RF` event follows |
+| `HELLO` | `OK protocol=1 firmware=<version> reader=<24 hex digits> simulated=<0 or 1> point_us=<us> sample_ns=<ns>`. An `*RF` event follows |
 | `STATUS` | `OK rf=<state> fault=<fault> rail=<rail> task=<task> result=<result> points=<done> total=<all> sweep=<number> sweeps=<all>` |
 | `RF ON` | Starts the power sequence. `*RF` tells when it is ready |
 | `RF OFF` | Stops the measurement and turns the RF chain off |
@@ -61,6 +61,15 @@ If the PC does not read fast enough, `*POINT` events are lost and the index skip
 
 `response_db` is `rx_dbm` minus `tx_dbm`. It includes the gain of the RX chain and there is no calibration yet, so it is a relative magnitude.
 
+## Expected time
+
+`point_us` is the typical time of a point without the readings, and `sample_ns` the time of one reading.
+
+- TX: sweeps × points × (`point_us` + readings × `sample_ns` / 1000), in microseconds
+- RF8, RF16 and RF32: points × (`point_us` + dwell time)
+
+Register uses `register_sweeps` and `register_samples`. Verify uses `verify_sweeps`, `verify_samples` and the points of the profile. `SWEEP` is one sweep with `register_samples`.
+
 ## Words
 
 | Field | Values |
@@ -93,7 +102,7 @@ They go back to their defaults when the reader restarts, until the firmware save
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.4.0 reader=000000000000000000000000 simulated=1
+< OK protocol=1 firmware=0.5.0 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
 < *RF off none none
 > RF ON
 < OK

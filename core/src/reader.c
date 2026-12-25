@@ -187,6 +187,27 @@ sirfa_status_t reader_sweep(reader_t *r, sirfa_output_t output, const sirfa_rang
     return start(r, TASK_SWEEP, &cfg);
 }
 
+uint64_t reader_register_time_us(const reader_t *r, const settings_t *settings)
+{
+    const sweep_config_t cfg = {
+        .output = SIRFA_OUT_TX,
+        .range = settings->register_range,
+        .samples = settings->register_samples,
+    };
+    return sweep_time_us(r->sweep.hal, &cfg, settings->register_sweeps);
+}
+
+uint64_t reader_verify_time_us(const reader_t *r, const settings_t *settings,
+                               const sirfa_range_t *range)
+{
+    const sweep_config_t cfg = {
+        .output = SIRFA_OUT_TX,
+        .range = *range,
+        .samples = settings->verify_samples,
+    };
+    return sweep_time_us(r->sweep.hal, &cfg, settings->verify_sweeps);
+}
+
 static bool tone_ok(const reader_t *r)
 {
     const sirfa_hal_t *hal = r->sweep.hal;

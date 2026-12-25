@@ -66,6 +66,11 @@ sirfa_status_t reader_tone(reader_t *r, sirfa_output_t output, uint64_t freq_hz)
 sirfa_status_t reader_sweep(reader_t *r, sirfa_output_t output, const sirfa_range_t *range,
                             uint32_t dwell_us);
 
+/* Expected times, for the screens. `settings` can be a set that is being edited. */
+uint64_t reader_register_time_us(const reader_t *r, const settings_t *settings);
+uint64_t reader_verify_time_us(const reader_t *r, const settings_t *settings,
+                               const sirfa_range_t *range);
+
 /* STOP button. */
 void reader_stop(reader_t *r);
 

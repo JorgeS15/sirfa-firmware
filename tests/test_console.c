@@ -107,7 +107,7 @@ static void test_simple_commands(void)
 {
     start();
     CHECK(answers("HELLO", "OK protocol=1 firmware=0.0.0 reader=ab0100000000000000000000 "
-                           "simulated=1\n"));
+                           "simulated=1 point_us=3275 sample_ns=1000\n"));
     CHECK(wait_for("*RF off none none\n"));
     CHECK(answers("STATUS",
                   "OK rf=off fault=none rail=none task=none result=none points=0 total=0 sweep=0 sweeps=0\n"));

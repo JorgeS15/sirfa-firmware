@@ -87,8 +87,11 @@ static void test_register_and_verify(void)
     turn_on();
     const uint32_t start = sim.time_us;
     register_tag();
-    printf("register: %u points in %.2f s (simulated clock)\n", points,
-           (sim.time_us - start) / 1e6);
+    const double seconds = (sim.time_us - start) / 1e6;
+    const double expected = (double)reader_register_time_us(&reader, &reader.settings) / 1e6;
+    printf("register: %u points in %.2f s, expected %.2f s (simulated clock)\n", points, seconds,
+           expected);
+    CHECK_NEAR(seconds, expected, 0.02 * expected);
     CHECK_EQ(points, 3 * 401); /* three sweeps */
     CHECK_EQ(stored.sweeps, 3);
     CHECK_EQ(wrong_points, 0);
@@ -282,6 +285,7 @@ static void test_manual(void)
     CHECK_EQ(reader.points_done, 11);
     CHECK_EQ(reader.result, RESULT_DONE);
     CHECK(sim.time_us - start >= 11U * (3254U + 1000U));
+    CHECK_NEAR(sim.time_us - start, 11U * (SWEEP_POINT_US + 1000U), 0.02 * 47000.0);
     check_silent();
 
     /* Values the screen must refuse. */

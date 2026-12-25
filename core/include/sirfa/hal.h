@@ -48,7 +48,8 @@ typedef struct {
     void (*rx_att_lines)(void *ctx, uint8_t lines);
     void (*filter_line)(void *ctx, bool level); /* FILT_SEL */
 
-    /* Average of `samples` conversions. */
+    /* Average of `samples` conversions, which take sample_ns each. */
+    uint32_t sample_ns;
     sirfa_detectors_t (*read_detectors)(void *ctx, uint16_t samples);
 } sirfa_hal_t;
 

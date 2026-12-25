@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] - 2026-12-25
+
+### Added
+- Expected time of Register, Verify and sweeps, with `point_us` and `sample_ns` in `HELLO` so that the PC shows the same value.
+- Simulator of the 800 × 480 screen, as a web page that runs the firmware compiled to WebAssembly. The drawing of the screen is a prototype.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added

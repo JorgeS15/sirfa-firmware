@@ -65,6 +65,13 @@ typedef struct {
 /* Number of points of a range, or 0 if the range is not valid. */
 uint32_t sweep_point_count(sirfa_output_t output, const sirfa_range_t *range);
 
+/* Typical time of a point, without the readings: calibration of the VCO, SPI and
+ * level corrections. Measured in the simulated reader; to be measured on the board. */
+#define SWEEP_POINT_US 3275U
+
+/* Expected time of a number of sweeps. */
+uint64_t sweep_time_us(const sirfa_hal_t *hal, const sweep_config_t *cfg, uint32_t sweeps);
+
 void sweep_init(sweep_t *s, const sirfa_hal_t *hal);
 sirfa_status_t sweep_start(sweep_t *s, const sweep_config_t *cfg, sweep_point_fn on_point,
                            void *user);

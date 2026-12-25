@@ -27,6 +27,14 @@ build/pc/sirfa-sim serve                 # serial protocol on stdin and stdout
 
 The tags and the path between the antennas are invented to exercise the code. The NCC values of the simulation do not predict those of the real reader.
 
+## Simulator of the screen
+
+```
+sim/web/build.sh build/web/index.html
+```
+
+This needs clang and wasm-ld, on Linux. The result is one HTML file that opens in any browser. The logic is the firmware of `core`. The screen is drawn by `sim/web/page.html`, a prototype to choose the design before writing it for the STM32.
+
 ## Folders
 
 | Folder | Content |
