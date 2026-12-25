@@ -81,6 +81,7 @@ int store_save(sirfa_store_t *store, const profile_t *profile)
 {
     for (uint32_t slot = 0; slot < store->slots; slot++) {
         if (!store_used(store, slot)) {
+            store->changes++;
             return save_in(store, slot, profile) ? (int)slot : -1;
         }
     }
@@ -89,6 +90,9 @@ int store_save(sirfa_store_t *store, const profile_t *profile)
 
 sirfa_status_t store_delete(sirfa_store_t *store, uint32_t slot)
 {
-    return (store_used(store, slot) && store->erase(store->ctx, slot)) ? SIRFA_OK
-                                                                       : SIRFA_ERR_DATA;
+    if (!store_used(store, slot)) {
+        return SIRFA_ERR_DATA;
+    }
+    store->changes++;
+    return store->erase(store->ctx, slot) ? SIRFA_OK : SIRFA_ERR_DATA;
 }

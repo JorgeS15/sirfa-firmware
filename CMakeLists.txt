@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(sirfa-firmware VERSION 0.8.1 LANGUAGES C)
+project(sirfa-firmware VERSION 0.9.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -30,6 +30,11 @@ add_library(sirfa_core STATIC
 target_include_directories(sirfa_core PUBLIC core/include)
 target_link_libraries(sirfa_core PUBLIC m)
 
+option(SIRFA_SCREEN "Screen of the reader, which downloads LVGL" OFF)
+if(SIRFA_SCREEN OR CMAKE_CROSSCOMPILING)
+    add_subdirectory(ui)
+endif()
+
 if(CMAKE_CROSSCOMPILING)
     add_subdirectory(board)
     return()
@@ -52,3 +57,11 @@ foreach(name adf4371 levels rf_chain profile store settings reader console)
     target_link_libraries(test_${name} PRIVATE sirfa_sim)
     add_test(NAME ${name} COMMAND test_${name})
 endforeach()
+
+if(SIRFA_SCREEN)
+    add_executable(test_ui tests/test_ui.c)
+    target_link_libraries(test_ui PRIVATE sirfa_sim sirfa_ui)
+    # Leaves a picture of each page in the folder "screens" of the build.
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/screens)
+    add_test(NAME ui COMMAND test_ui ${CMAKE_BINARY_DIR}/screens)
+endif()

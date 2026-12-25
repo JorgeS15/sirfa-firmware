@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0] - 2026-12-25
+
+### Added
+- Touch screen of the reader (`ui`), with LVGL: Home, Register tag, Verify tag, Manual control, Settings, results and keyboards, in English and Portuguese.
+- Drivers of the display (LTDC and backlight) and of the touch controller GT911. The times of the panel still have to be confirmed with the module.
+- `screen` preset and test, which uses the screen by touch and saves a picture of each page.
+
+### Changed
+- The web simulator runs the screen of the firmware, instead of a prototype drawn by the page.
+- The pixel clock is 25.3 MHz.
+
 ## [0.8.1] - 2026-12-25
 
 ### Added

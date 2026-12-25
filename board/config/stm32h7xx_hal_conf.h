@@ -11,6 +11,7 @@
 #define HAL_GPIO_MODULE_ENABLED
 #define HAL_I2C_MODULE_ENABLED
 #define HAL_IWDG_MODULE_ENABLED
+#define HAL_LTDC_MODULE_ENABLED
 #define HAL_MDMA_MODULE_ENABLED
 #define HAL_OSPI_MODULE_ENABLED
 #define HAL_PWR_MODULE_ENABLED
@@ -41,6 +42,7 @@
 #include "stm32h7xx_hal_flash.h"
 #include "stm32h7xx_hal_i2c.h"
 #include "stm32h7xx_hal_iwdg.h"
+#include "stm32h7xx_hal_ltdc.h"
 #include "stm32h7xx_hal_ospi.h"
 #include "stm32h7xx_hal_pwr.h"
 #include "stm32h7xx_hal_rng.h"

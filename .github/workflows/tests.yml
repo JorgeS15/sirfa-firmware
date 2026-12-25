@@ -18,6 +18,23 @@ jobs:
       - run: cmake --build --preset pc-sanitize
       - run: ctest --preset pc-sanitize
 
+  screen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld
+      - run: cmake --preset screen
+      - run: cmake --build --preset screen
+      - run: ctest --preset screen
+      - run: sim/web/build.sh build/simulator.html build/screen/_deps/lvgl-src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screen
+          path: |
+            build/screen/screens
+            build/simulator.html
+          if-no-files-found: error
+
   board:
     runs-on: ubuntu-24.04
     steps:

@@ -3,6 +3,7 @@
 #include "gpio.h"
 #include "i2c_bus.h"
 #include "measure.h"
+#include "screen.h"
 #include "watchdog.h"
 
 #define EXPANDER_RESET_US 10U /* PCAL6416A: 30 ns at least */
@@ -29,8 +30,8 @@ int main(void)
     watchdog_init();
     i2c_bus_init();
     measure_init();
+    screen_init();
 
-    /* The screen goes here. */
     uint32_t seen = measure_count();
     for (;;) {
         const uint32_t now = measure_count();
@@ -38,6 +39,7 @@ int main(void)
             seen = now;
             watchdog_feed();
         }
+        screen_poll();
         __WFI();
     }
 }

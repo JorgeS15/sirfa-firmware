@@ -7,6 +7,7 @@
 #include "reader_hal.h"
 #include "sirfa/console.h"
 #include "storage.h"
+#include "ui.h"
 #include "usb_serial.h"
 
 #define MIN_PAUSE_US 50U
@@ -56,6 +57,15 @@ static bool write_line(void *user, const char *text, size_t length)
 {
     (void)user;
     return usb_serial_write(text, length);
+}
+
+/* The console sends each point to the PC, and the screen draws it. */
+static sweep_point_fn console_take_point;
+
+static void take_point(void *user, uint32_t index, const sweep_point_t *point)
+{
+    console_take_point(user, index, point);
+    ui_take_point(index, point);
 }
 
 static void poll(void)
@@ -114,6 +124,8 @@ void measure_init(void)
 
     reader_init(&reader, &hal, &store, &settings, (const uint8_t *)id);
     console_init(&console, &reader, SIRFA_VERSION, false, write_line, NULL);
+    console_take_point = reader.on_point;
+    reader.on_point = take_point;
     usb_serial_init();
     timer_init();
 }

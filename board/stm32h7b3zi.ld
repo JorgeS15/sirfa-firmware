@@ -5,7 +5,7 @@ MEMORY
 {
     FLASH (rx)     : ORIGIN = 0x08000000, LENGTH = 2048K - 8K
     KEY (r)        : ORIGIN = 0x081FE000, LENGTH = 8K    /* device_key.c */
-    DTCM (rw)      : ORIGIN = 0x20000000, LENGTH = 128K  /* stack */
+    DTCM (rw)      : ORIGIN = 0x20000000, LENGTH = 128K  /* stack and drawing */
     AXI_SRAM (rwx) : ORIGIN = 0x24000000, LENGTH = 1024K /* variables, heap and image */
 }
 
@@ -54,7 +54,7 @@ SECTIONS
         . = ALIGN(8);
     } > FLASH
 
-    /* First in the memory, so that the MPU can treat it apart. Not cleared at start. */
+    /* Memory of the LTDC. Not cleared at start. */
     .image (NOLOAD) :
     {
         *(.image)
@@ -85,6 +85,12 @@ SECTIONS
         . += HEAP_SIZE;
         _heap_end = .;
     } > AXI_SRAM
+
+    .dtcm (NOLOAD) :
+    {
+        *(.dtcm)
+        . = ALIGN(8);
+    } > DTCM
 
     .stack (NOLOAD) :
     {
