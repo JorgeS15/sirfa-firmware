@@ -1,0 +1,109 @@
+# Serial protocol, version 1
+
+The PC and the reader exchange lines of ASCII text that end in `\n`. The reader ignores `\r`. A line from the PC has at most 127 characters. On the board the link is the USB serial port, where the baud rate does not matter. `sirfa-sim serve` speaks the same protocol on stdin and stdout.
+
+Every command gets one reply, `OK` or `ERR`. Lines that start with `*` are events. They can come at any time, also between a command and its reply. Send the next command only after the reply to the last one.
+
+Programs must ignore events they do not know and extra fields at the end of a line, because later versions may add them. A change that breaks this document changes the protocol number in `HELLO`.
+
+## Commands
+
+| Command | Reply or effect |
+|---|---|
+| `HELLO` | `OK protocol=1 firmware=<version> reader=<24 hex digits> simulated=<0 or 1>`. An `*RF` event follows |
+| `STATUS` | `OK rf=<state> fault=<fault> rail=<rail> task=<task> result=<result> points=<done> total=<all>` |
+| `RF ON` | Starts the power sequence. `*RF` tells when it is ready |
+| `RF OFF` | Stops the measurement and turns the RF chain off |
+| `RF CONFIRM` | Clears a fault. The RF chain stays off |
+| `STOP` | Stops the measurement or the list that is being sent |
+| `REGISTER <name>` | Measures a tag and saves its profile. The name has 1 to 23 characters and can have spaces |
+| `VERIFY <slot>` | Measures a tag and compares it with a profile |
+| `TONE <output> <hz>` | One frequency, until `STOP` |
+| `SWEEP <output> <start_hz> <stop_hz> <step_hz> <dwell_us>` | Linear sweep, not saved. The dwell time only counts on RF8, RF16 and RF32 |
+| `PROFILES` | `OK slots=64`, one `*PROFILE` for each profile, and `*END` |
+| `PROFILE <slot>` | `OK slot=<slot> points=<n> start_hz=<hz> step_hz=<hz>`, one `*DATA` for each point, and `*END` |
+| `DELETE <slot>` | Deletes a profile |
+| `GET` | `OK` and all the settings, as `key=value` |
+| `SET <key> <value> [<key> <value> ...]` | Changes settings, all or none |
+
+Commands are in capital letters. Frequencies are whole numbers in Hz. Slots go from 0 to 63.
+
+| Output | Range | Grid |
+|---|---|---|
+| `TX` | 4 to 8 GHz | 10 kHz |
+| `RF8` | 62.5 MHz to 8 GHz | 10 kHz |
+| `RF16` | 8 to 16 GHz | 20 kHz |
+| `RF32` | 16 to 32 GHz | 40 kHz |
+
+The start and the step must be multiples of the grid, and a sweep has at most 2001 points. Below 4 GHz some tones off the grid also work.
+
+| Error | Meaning |
+|---|---|
+| `ERR arg` | An argument is missing, wrong or out of range |
+| `ERR state` | Not possible now: the RF chain is not ready, or something is still running |
+| `ERR data` | The slot has no profile, or the memory failed |
+| `ERR unknown` | The command does not exist |
+
+## Events
+
+| Event | Meaning |
+|---|---|
+| `*RF <state> <fault> <rail>` | The RF chain changed state |
+| `*START <task> <total> <start_hz> <step_hz> <output>` | A measurement started, from the PC or on the screen |
+| `*POINT <index> <hz> <tx_dbm> <reflected_dbm> <rx_dbm> <response_db> <flags>` | One point. Without a reading, the four levels are `nan` |
+| `*DONE <task> <result>` | The measurement ended. `register done` adds `slot=<slot>`. `verify pass` and `verify fail` add `ncc=<value> compared=<points>` |
+| `*PROFILE <slot> <points> <start_hz> <step_hz> <this or other> <name>` | A stored profile, made by this reader or by another one |
+| `*DATA <index> <hz> <response_db or nan>` | One point of a stored profile |
+| `*END` | End of the list |
+
+If the PC does not read fast enough, `*POINT` events are lost and the index skips. The profile is complete in the reader and `PROFILE <slot>` gives all its points. The other events are not lost.
+
+`response_db` is `rx_dbm` minus `tx_dbm`. It includes the gain of the RX chain and there is no calibration yet, so it is a relative magnitude.
+
+## Words
+
+| Field | Values |
+|---|---|
+| State | `off`, `powering`, `ready`, `emitting`, `fault` |
+| Fault | `none`, `supply`, `rail`, `lock` |
+| Rail | `none`, `buck`, `ldo1`, `ldo2`, `ldo3`, `ldo4`, `ldo5`, `ldo6` |
+| Task | `none`, `register`, `verify`, `tone`, `sweep` |
+| Result | `none`, `done`, `pass`, `fail`, `no_data`, `stopped`, `rf_fault`, `lock_lost`, `not_saved` |
+
+`no_data` means that fewer than 90 % of the points could be used. `not_saved` means that the memory is full or failed.
+
+The flags of a point are the sum of:
+
+| Value | Meaning |
+|---|---|
+| 1 | The synthesizer locked |
+| 2 | No lock after two attempts |
+| 4 | TX level outside the window |
+| 8 | RX level outside the window |
+| 16 | A detector is outside its specified range. The point is not used in profiles |
+
+## Settings
+
+`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `verify_threshold`, `verify_samples`, `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`
+
+They go back to their defaults when the reader restarts, until the firmware saves them in the flash.
+
+## Example
+
+```
+> HELLO
+< OK protocol=1 firmware=0.2.0 reader=000000000000000000000000 simulated=1
+< *RF off none none
+> RF ON
+< OK
+< *RF powering none none
+< *RF ready none none
+> REGISTER Tag 1
+< OK
+< *START register 401 4000000000 10000000 TX
+< *RF emitting none none
+< *POINT 0 4000000000 12.99 3.01 -19.04 -32.03 1
+  ...
+< *DONE register done slot=0
+< *RF ready none none
+```

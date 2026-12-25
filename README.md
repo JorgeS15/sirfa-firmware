@@ -2,7 +2,7 @@
 
 Firmware of the SIRFA reader (System of Interrogation via RF for Authentication). It runs on the STM32H7B3 of the [SIRFA_MB board](https://github.com/JorgeS15/sirfa-hardware).
 
-Version 0.1 has the measurement logic and a simulated reader. Everything runs on a PC and no board is needed. The code for the STM32 comes in version 0.2.
+Version 0.2 has the measurement logic, the [serial protocol](docs/protocol.md) for the PC and a simulated reader. Everything runs on a PC and no board is needed. The code for the STM32 comes in version 0.3.
 
 ## Build and test
 
@@ -22,6 +22,7 @@ In VS Code, open the folder, accept the recommended extensions and choose the pr
 build/pc/sirfa-sim sweep 4000 8000 10    # sweep in MHz, as CSV
 build/pc/sirfa-sim verify 1 1            # register tag 1 and verify tag 1
 build/pc/sirfa-sim verify 1 2            # register tag 1 and verify tag 2
+build/pc/sirfa-sim serve                 # serial protocol on stdin and stdout
 ```
 
 The tags and the path between the antennas are invented to exercise the code. The NCC values of the simulation do not predict those of the real reader.
@@ -37,7 +38,7 @@ The tags and the path between the antennas are invented to exercise the code. Th
 
 `core/include/sirfa/hal.h` lists everything that `core` needs from the hardware. The board and the simulated reader each provide it.
 
-`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag, manual tone, manual sweep and STOP. None of its functions block, so the main loop calls `reader_poll()` and keeps updating the display.
+`core/include/sirfa/reader.h` is what the screens and the USB commands use: RF chain on and off, Register tag, Verify tag, manual tone, manual sweep and STOP. `console.h` puts the serial protocol on top of it. None of its functions block, so the main loop calls `console_poll()` and keeps updating the display.
 
 ## Limits of this version
 

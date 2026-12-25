@@ -5,6 +5,7 @@
 #include "sirfa/profile.h"
 #include "sirfa/rf_chain.h"
 #include "sirfa/settings.h"
+#include "sirfa/store.h"
 #include "sirfa/sweep.h"
 
 typedef enum { TASK_NONE, TASK_REGISTER, TASK_VERIFY, TASK_TONE, TASK_SWEEP } reader_task_t;
@@ -17,7 +18,8 @@ typedef enum {
     RESULT_NO_DATA,  /* too many points without a usable reading */
     RESULT_STOPPED,  /* STOP or RF OFF */
     RESULT_RF_FAULT, /* the RF chain failed during the measurement */
-    RESULT_LOCK_LOST /* the synthesizer did not lock on the tone, or lost it */
+    RESULT_LOCK_LOST, /* the synthesizer did not lock on the tone, or lost it */
+    RESULT_NOT_SAVED  /* Register measured the tag, but the memory is full or failed */
 } reader_result_t;
 
 typedef struct {
@@ -25,13 +27,15 @@ typedef struct {
     uint8_t id[PROFILE_READER_SIZE];
     rf_chain_t chain;
     sweep_t sweep;
+    sirfa_store_t *store;
 
     reader_task_t task;
     reader_result_t result;
     uint32_t points_done;
     sweep_point_t last_point;
 
-    profile_t measured;       /* Register: save it after RESULT_DONE */
+    profile_t measured;       /* Register and Verify */
+    int saved_slot;           /* Register: slot of the new profile, or -1 */
     const profile_t *profile; /* Verify: profile chosen by the user */
     float score;              /* Verify: NCC */
     size_t compared;          /* Verify: points compared */
@@ -40,8 +44,8 @@ typedef struct {
     void *on_point_user;
 } reader_t;
 
-void reader_init(reader_t *r, const sirfa_hal_t *hal, const settings_t *settings,
-                 const uint8_t id[PROFILE_READER_SIZE]);
+void reader_init(reader_t *r, const sirfa_hal_t *hal, sirfa_store_t *store,
+                 const settings_t *settings, const uint8_t id[PROFILE_READER_SIZE]);
 
 /* Refused with SIRFA_ERR_STATE while a measurement is running. */
 sirfa_status_t reader_apply_settings(reader_t *r, const settings_t *settings);
@@ -49,7 +53,8 @@ sirfa_status_t reader_apply_settings(reader_t *r, const settings_t *settings);
 sirfa_status_t reader_rf_on(reader_t *r);
 void reader_rf_off(reader_t *r);
 
-/* These need the RF chain ready, and return SIRFA_ERR_STATE if it is not. */
+/* Register saves the profile by itself.
+ * These need the RF chain ready, and return SIRFA_ERR_STATE if it is not. */
 sirfa_status_t reader_register(reader_t *r, const char *name);
 /* `profile` must stay in memory until the result, and not be `measured`. */
 sirfa_status_t reader_verify(reader_t *r, const profile_t *profile);

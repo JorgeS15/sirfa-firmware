@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0] - 2026-12-25
+
+### Added
+- Serial protocol for the PC, described in `docs/protocol.md`: RF chain, Register, Verify, tone, sweep, profiles and settings.
+- `sirfa-sim serve`, which speaks the protocol on stdin and stdout, in real time.
+- Memory for 64 profiles. The simulated one is lost when the program ends.
+
+### Changed
+- Register saves the profile by itself, and reports when the memory is full or fails.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

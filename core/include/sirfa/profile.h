@@ -31,6 +31,8 @@ size_t profile_valid_points(const profile_t *p);
 /* Stored format: little endian, with a version and a CRC-32 at the end.
  * profile_save() returns the number of bytes, or 0 if they do not fit. */
 size_t profile_save(const profile_t *p, uint8_t *buffer, size_t size);
+/* True if the buffer starts with an intact profile. */
+bool profile_stored(const uint8_t *buffer, size_t size);
 sirfa_status_t profile_load(profile_t *p, const uint8_t *buffer, size_t size);
 
 /* Normalized cross-correlation of two responses, from -1 to 1. Points without

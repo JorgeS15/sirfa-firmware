@@ -3,11 +3,14 @@
 
 #include "check.h"
 #include "sim_reader.h"
+#include "sim_store.h"
 #include "sirfa/attenuator.h"
 #include "sirfa/reader.h"
 
 static sim_reader_t sim;
 static sirfa_hal_t hal;
+static sim_store_t memory;
+static sirfa_store_t store;
 static reader_t reader;
 static profile_t stored;
 static const uint8_t reader_id[PROFILE_READER_SIZE] = {1, 2, 3};
@@ -47,7 +50,8 @@ static void turn_on(void)
 {
     const settings_t settings = settings_default();
     sim_init(&sim, &hal);
-    reader_init(&reader, &hal, &settings, reader_id);
+    sim_store_init(&memory, &store);
+    reader_init(&reader, &hal, &store, &settings, reader_id);
     reader.on_point = watch;
     points = wrong_points = wrong_filter = low_attenuation_tunes = 0;
     CHECK_EQ(reader_register(&reader, "early"), SIRFA_ERR_STATE);
@@ -64,7 +68,8 @@ static void register_tag(void)
     CHECK_EQ(reader.chain.state, RF_EMITTING);
     run();
     CHECK_EQ(reader.result, RESULT_DONE);
-    stored = reader.measured;
+    CHECK_EQ(store_load(&store, (uint32_t)reader.saved_slot, &stored), SIRFA_OK);
+    CHECK(memcmp(&stored, &reader.measured, sizeof stored) == 0);
 }
 
 static void check_silent(void)
@@ -278,8 +283,29 @@ static void test_manual(void)
     CHECK_EQ(sim.violations, 0);
 }
 
+static void test_memory(void)
+{
+    turn_on();
+    memory.failing = true;
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.result, RESULT_NOT_SAVED);
+    memory.failing = false;
+
+    register_tag();
+    for (uint32_t slot = 1; slot < STORE_SLOTS; slot++) {
+        CHECK_EQ(store_save(&store, &stored), slot);
+    }
+    CHECK_EQ(store_save(&store, &stored), -1);
+    CHECK_EQ(store_delete(&store, 7), SIRFA_OK);
+    CHECK_EQ(store_delete(&store, 7), SIRFA_ERR_DATA);
+    CHECK_EQ(store_delete(&store, STORE_SLOTS), SIRFA_ERR_DATA);
+    CHECK_EQ(store_save(&store, &stored), 7);
+}
+
 int main(void)
 {
+    test_memory();
     test_register_and_verify();
     test_missing_points();
     test_bad_levels();

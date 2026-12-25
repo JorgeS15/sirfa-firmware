@@ -24,11 +24,13 @@ static void handle_point(void *user, uint32_t index, const sweep_point_t *point)
     }
 }
 
-void reader_init(reader_t *r, const sirfa_hal_t *hal, const settings_t *settings,
-                 const uint8_t id[PROFILE_READER_SIZE])
+void reader_init(reader_t *r, const sirfa_hal_t *hal, sirfa_store_t *store,
+                 const settings_t *settings, const uint8_t id[PROFILE_READER_SIZE])
 {
     memset(r, 0, sizeof *r);
     r->settings = settings_valid(settings) ? *settings : settings_default();
+    r->store = store;
+    r->saved_slot = -1;
     memcpy(r->id, id, PROFILE_READER_SIZE);
     rf_chain_init(&r->chain, hal, r->settings.rf_idle_minutes * 60000U);
     sweep_init(&r->sweep, hal);
@@ -93,6 +95,7 @@ static sirfa_status_t start(reader_t *r, reader_task_t task, const sweep_config_
     r->task = task;
     r->result = RESULT_NONE;
     r->points_done = 0;
+    r->saved_slot = -1;
     r->last_point = (sweep_point_t){0};
     return SIRFA_OK;
 }
@@ -187,9 +190,12 @@ static void sweep_finished(reader_t *r)
 {
     switch (r->task) {
     case TASK_REGISTER:
-        finish(r, enough_points(profile_valid_points(&r->measured), r->measured.count)
-                      ? RESULT_DONE
-                      : RESULT_NO_DATA);
+        if (!enough_points(profile_valid_points(&r->measured), r->measured.count)) {
+            finish(r, RESULT_NO_DATA);
+        } else {
+            r->saved_slot = store_save(r->store, &r->measured);
+            finish(r, r->saved_slot >= 0 ? RESULT_DONE : RESULT_NOT_SAVED);
+        }
         break;
     case TASK_VERIFY:
         r->score = ncc(r->profile->response_cdb, r->measured.response_cdb, r->measured.count,

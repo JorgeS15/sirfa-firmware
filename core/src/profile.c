@@ -105,19 +105,24 @@ size_t profile_save(const profile_t *p, uint8_t *buffer, size_t size)
     return body + 4U;
 }
 
-sirfa_status_t profile_load(profile_t *p, const uint8_t *buffer, size_t size)
+bool profile_stored(const uint8_t *buffer, size_t size)
 {
     if (size < PROFILE_HEADER_SIZE + 4U || memcmp(buffer, magic, sizeof magic) != 0 ||
         get_le(buffer + OFF_VERSION, 2) != FORMAT_VERSION) {
-        return SIRFA_ERR_DATA;
+        return false;
     }
     const size_t count = (size_t)get_le(buffer + OFF_COUNT, 2);
     const size_t body = PROFILE_HEADER_SIZE + 2U * count;
-    if (count == 0U || count > SIRFA_MAX_POINTS || size < body + 4U ||
-        get_le(buffer + body, 4) != crc32(buffer, body)) {
+    return count != 0U && count <= SIRFA_MAX_POINTS && size >= body + 4U &&
+           get_le(buffer + body, 4) == crc32(buffer, body);
+}
+
+sirfa_status_t profile_load(profile_t *p, const uint8_t *buffer, size_t size)
+{
+    if (!profile_stored(buffer, size)) {
         return SIRFA_ERR_DATA;
     }
-
+    const size_t count = (size_t)get_le(buffer + OFF_COUNT, 2);
     *p = (profile_t){0};
     memcpy(p->name, buffer + OFF_NAME, PROFILE_NAME_SIZE);
     memcpy(p->reader, buffer + OFF_READER, PROFILE_READER_SIZE);
