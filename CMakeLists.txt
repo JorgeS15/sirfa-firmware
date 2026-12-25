@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(sirfa-firmware VERSION 0.2.0 LANGUAGES C)
+project(sirfa-firmware VERSION 0.3.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -31,7 +31,7 @@ target_link_libraries(sirfa_core PUBLIC m)
 
 find_package(Threads REQUIRED)
 
-add_library(sirfa_sim STATIC sim/sim_reader.c sim/sim_store.c)
+add_library(sirfa_sim STATIC sim/aes_gcm.c sim/sim_reader.c sim/sim_store.c)
 target_include_directories(sirfa_sim PUBLIC sim)
 target_link_libraries(sirfa_sim PUBLIC sirfa_core)
 
@@ -40,7 +40,7 @@ target_compile_definitions(sirfa-sim PRIVATE SIRFA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(sirfa-sim PRIVATE sirfa_sim Threads::Threads)
 
 enable_testing()
-foreach(name adf4371 levels rf_chain profile reader console)
+foreach(name adf4371 levels rf_chain profile store reader console)
     add_executable(test_${name} tests/test_${name}.c)
     target_link_libraries(test_${name} PRIVATE sirfa_sim)
     add_test(NAME ${name} COMMAND test_${name})

@@ -45,6 +45,7 @@ static void start(void)
 {
     const settings_t settings = settings_default();
     sim_init(&sim, &hal);
+    sim_store_free(&memory);
     sim_store_init(&memory, &store);
     reader_init(&reader, &hal, &store, &settings, reader_id);
     console_init(&console, &reader, "0.0.0", true, take, NULL);
@@ -109,7 +110,7 @@ static void test_simple_commands(void)
                            "simulated=1\n"));
     CHECK(wait_for("*RF off none none\n"));
     CHECK(answers("STATUS",
-                  "OK rf=off fault=none rail=none task=none result=none points=0 total=0\n"));
+                  "OK rf=off fault=none rail=none task=none result=none points=0 total=0 sweep=0 sweeps=0\n"));
     CHECK(answers("HELLO\r", "OK "));
     CHECK(answers("hello", "ERR unknown\n"));
     CHECK(answers("TONE", "ERR arg\n"));
@@ -120,8 +121,9 @@ static void test_simple_commands(void)
     CHECK(answers("TONE TX 5000000000", "ERR state\n"));
     CHECK(answers("SWEEP TX 4000000000 8000000000 10000000", "ERR arg\n"));
     CHECK(answers("VERIFY 0", "ERR data\n"));
-    CHECK(answers("VERIFY 64", "ERR arg\n"));
+    CHECK(answers("VERIFY 16000", "ERR data\n"));
     CHECK(answers("DELETE 0", "ERR data\n"));
+    CHECK(answers("DELETE 4294967296", "ERR arg\n"));
     CHECK(answers("RF", "ERR arg\n"));
     CHECK(answers("STOP", "OK\n"));
 
@@ -139,7 +141,7 @@ static void test_settings(void)
 {
     start();
     CHECK(answers("GET", "OK start_hz=4000000000 stop_hz=8000000000 step_hz=10000000 "
-                         "register_samples=16 verify_threshold=0.9500 verify_samples=16 "
+                         "register_samples=16 register_sweeps=3 verify_threshold=0.9500 verify_samples=16 "
                          "tx_target_dbm=13.00 rx_target_dbm=-50.00 rf_idle_minutes=5 "
                          "brightness_pct=80\n"));
     CHECK(answers("SET verify_threshold 0.9 start_hz 5000000000 stop_hz 6000000000", "OK\n"));
@@ -162,33 +164,39 @@ static void test_measurements(void)
     rf_on();
     send("REGISTER Tag number 1");
     CHECK(wait_for("*DONE register done slot=0\n"));
-    CHECK(strncmp(out, "OK\n*START register 401 4000000000 10000000 TX\n", 46) == 0);
-    CHECK_EQ(count("*POINT "), 401);
+    CHECK(strncmp(out, "OK\n*START register 401 4000000000 10000000 TX 3\n", 48) == 0);
+    CHECK_EQ(count("*POINT "), 3 * 401);
+    CHECK_EQ(count(" 1 3\n"), 401); /* flags and sweep */
     CHECK_EQ(count("nan"), 0);
 
     send("VERIFY 0");
     CHECK(wait_for("*DONE verify pass ncc="));
     CHECK(strstr(out, " compared=401\n") != NULL);
     CHECK(answers("STATUS", "OK rf=ready fault=none rail=none task=none result=pass points=401 "
-                            "total=401\n"));
+                            "total=401 sweep=1 sweeps=1\n"));
 
     sim.tag = sim_make_tag(2);
     send("VERIFY 0");
     CHECK(wait_for("*DONE verify fail ncc="));
 
-    CHECK(answers("PROFILES", "OK slots=64\n"));
+    CHECK(answers("PROFILES", "OK slots=16000\n"));
     CHECK(answers("PROFILE 0", "ERR state\n")); /* one list at a time */
     CHECK(wait_for("*END\n"));
     CHECK(strstr(out, "*PROFILE 0 401 4000000000 10000000 this Tag number 1\n") != NULL);
 
     refuse_every = 3; /* a slow PC must not lose data of a profile */
-    CHECK(answers("PROFILE 0", "OK slot=0 points=401 start_hz=4000000000 step_hz=10000000\n") ||
+    CHECK(answers("PROFILE 0", "OK slot=0 points=401 start_hz=4000000000 step_hz=10000000 sweeps=3\n") ||
           wait_for("OK slot=0 points=401 "));
     CHECK(wait_for("*END\n"));
     refuse_every = 0;
     CHECK_EQ(count("*DATA "), 401);
     CHECK(strstr(out, "*DATA 400 8000000000 -") != NULL);
 
+    memory.sector[0][100] ^= 1U;
+    CHECK(answers("PROFILE 0", "ERR data\n"));
+    CHECK(answers("VERIFY 0", "ERR data\n"));
+    send("PROFILES");
+    CHECK(wait_for("*DAMAGED 0\n*END\n"));
     CHECK(answers("DELETE 0", "OK\n"));
     send("PROFILES");
     CHECK(wait_for("*END\n"));
@@ -204,13 +212,13 @@ static void test_events(void)
     /* No detector on this output, and no lock at one point of TX. */
     send("SWEEP RF16 8000000000 8200000000 100000000 0");
     CHECK(wait_for("*DONE sweep done\n"));
-    CHECK(strstr(out, "*START sweep 3 8000000000 100000000 RF16\n") != NULL);
-    CHECK(strstr(out, "*POINT 2 8200000000 nan nan nan nan 1\n") != NULL);
+    CHECK(strstr(out, "*START sweep 3 8000000000 100000000 RF16 1\n") != NULL);
+    CHECK(strstr(out, "*POINT 2 8200000000 nan nan nan nan 1 1\n") != NULL);
     sim.no_lock_from_ghz = 4.95;
     sim.no_lock_to_ghz = 5.05;
     send("SWEEP TX 4900000000 5100000000 100000000 0");
     CHECK(wait_for("*DONE sweep done\n"));
-    CHECK(strstr(out, "*POINT 1 5000000000 nan nan nan nan 2\n") != NULL);
+    CHECK(strstr(out, "*POINT 1 5000000000 nan nan nan nan 2 1\n") != NULL);
     sim.no_lock_from_ghz = sim.no_lock_to_ghz = 0.0;
 
     /* STOP right after the command: the PC still gets the start and the end. */
@@ -271,5 +279,6 @@ int main(void)
     test_measurements();
     test_events();
     test_no_room();
+    sim_store_free(&memory);
     return CHECK_RESULT();
 }

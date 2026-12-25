@@ -12,6 +12,7 @@ static const uint8_t magic[4] = {'S', 'R', 'F', 'P'};
 enum {
     OFF_MAGIC = 0,
     OFF_VERSION = 4,
+    OFF_SWEEPS = 5,
     OFF_COUNT = 6,
     OFF_NAME = 8,
     OFF_READER = 32,
@@ -35,18 +36,6 @@ static uint64_t get_le(const uint8_t *p, unsigned bytes)
         value |= (uint64_t)p[i] << (8U * i);
     }
     return value;
-}
-
-static uint32_t crc32(const uint8_t *data, size_t size)
-{
-    uint32_t crc = 0xFFFFFFFFU;
-    for (size_t i = 0; i < size; i++) {
-        crc ^= data[i];
-        for (unsigned bit = 0; bit < 8U; bit++) {
-            crc = (crc >> 1) ^ ((crc & 1U) ? 0xEDB88320U : 0U);
-        }
-    }
-    return ~crc;
 }
 
 bool profile_name_ok(const char *name)
@@ -79,18 +68,19 @@ size_t profile_valid_points(const profile_t *p)
     return valid;
 }
 
-size_t profile_save(const profile_t *p, uint8_t *buffer, size_t size)
+size_t profile_pack(const profile_t *p, uint8_t *buffer, size_t size)
 {
     if (p->count > SIRFA_MAX_POINTS || !profile_name_ok(p->name)) {
         return 0;
     }
     const size_t body = PROFILE_HEADER_SIZE + 2U * (size_t)p->count;
-    if (size < body + 4U) {
+    if (size < body) {
         return 0;
     }
     memset(buffer, 0, PROFILE_HEADER_SIZE);
     memcpy(buffer + OFF_MAGIC, magic, sizeof magic);
-    put_le(buffer + OFF_VERSION, FORMAT_VERSION, 2);
+    buffer[OFF_VERSION] = FORMAT_VERSION;
+    buffer[OFF_SWEEPS] = p->sweeps;
     put_le(buffer + OFF_COUNT, p->count, 2);
     memcpy(buffer + OFF_NAME, p->name, strlen(p->name));
     memcpy(buffer + OFF_READER, p->reader, PROFILE_READER_SIZE);
@@ -101,28 +91,31 @@ size_t profile_save(const profile_t *p, uint8_t *buffer, size_t size)
     for (size_t i = 0; i < p->count; i++) {
         put_le(buffer + PROFILE_HEADER_SIZE + 2U * i, (uint16_t)p->response_cdb[i], 2);
     }
-    put_le(buffer + body, crc32(buffer, body), 4);
-    return body + 4U;
+    return body;
 }
 
-bool profile_stored(const uint8_t *buffer, size_t size)
+bool profile_has_magic(const uint8_t *buffer)
 {
-    if (size < PROFILE_HEADER_SIZE + 4U || memcmp(buffer, magic, sizeof magic) != 0 ||
-        get_le(buffer + OFF_VERSION, 2) != FORMAT_VERSION) {
-        return false;
-    }
+    return memcmp(buffer, magic, sizeof magic) == 0;
+}
+
+size_t profile_packed_size(const uint8_t *buffer)
+{
     const size_t count = (size_t)get_le(buffer + OFF_COUNT, 2);
-    const size_t body = PROFILE_HEADER_SIZE + 2U * count;
-    return count != 0U && count <= SIRFA_MAX_POINTS && size >= body + 4U &&
-           get_le(buffer + body, 4) == crc32(buffer, body);
+    if (!profile_has_magic(buffer) || buffer[OFF_VERSION] != FORMAT_VERSION || count == 0U ||
+        count > SIRFA_MAX_POINTS) {
+        return 0;
+    }
+    return PROFILE_HEADER_SIZE + 2U * count;
 }
 
-sirfa_status_t profile_load(profile_t *p, const uint8_t *buffer, size_t size)
+sirfa_status_t profile_unpack(profile_t *p, const uint8_t *buffer, size_t size)
 {
-    if (!profile_stored(buffer, size)) {
+    if (size < PROFILE_HEADER_SIZE || size != profile_packed_size(buffer)) {
         return SIRFA_ERR_DATA;
     }
     const size_t count = (size_t)get_le(buffer + OFF_COUNT, 2);
+
     *p = (profile_t){0};
     memcpy(p->name, buffer + OFF_NAME, PROFILE_NAME_SIZE);
     memcpy(p->reader, buffer + OFF_READER, PROFILE_READER_SIZE);
@@ -131,11 +124,12 @@ sirfa_status_t profile_load(profile_t *p, const uint8_t *buffer, size_t size)
     p->range.stop_hz = p->range.start_hz + (count - 1U) * p->range.step_hz;
     p->tx_target_cdbm = (int16_t)get_le(buffer + OFF_TX_TARGET, 2);
     p->samples = (uint16_t)get_le(buffer + OFF_SAMPLES, 2);
+    p->sweeps = buffer[OFF_SWEEPS];
     p->count = (uint16_t)count;
     for (size_t i = 0; i < count; i++) {
         p->response_cdb[i] = (int16_t)get_le(buffer + PROFILE_HEADER_SIZE + 2U * i, 2);
     }
-    if (!profile_name_ok(p->name) || p->samples == 0U ||
+    if (!profile_name_ok(p->name) || p->samples == 0U || p->sweeps == 0U ||
         sweep_point_count(SIRFA_OUT_TX, &p->range) != count) {
         return SIRFA_ERR_DATA;
     }

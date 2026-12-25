@@ -130,7 +130,7 @@ static bool parse_output(const char *word, sirfa_output_t *output)
 static bool parse_slot(char *rest, uint32_t *slot)
 {
     uint64_t value = 0;
-    if (!parse_number(next_word(&rest), &value) || !at_end(rest) || value >= STORE_SLOTS) {
+    if (!parse_number(next_word(&rest), &value) || !at_end(rest) || value > UINT32_MAX) {
         return false;
     }
     *slot = (uint32_t)value;
@@ -144,10 +144,10 @@ static void reply_settings(console_t *c)
     const settings_t *s = &c->reader->settings;
     reply(c,
           "OK start_hz=%" PRIu64 " stop_hz=%" PRIu64 " step_hz=%" PRIu64
-          " register_samples=%u verify_threshold=%.4f verify_samples=%u tx_target_dbm=%.2f"
+          " register_samples=%u register_sweeps=%u verify_threshold=%.4f verify_samples=%u tx_target_dbm=%.2f"
           " rx_target_dbm=%.2f rf_idle_minutes=%u brightness_pct=%u",
           s->register_range.start_hz, s->register_range.stop_hz, s->register_range.step_hz,
-          s->register_samples, (double)s->verify_threshold, s->verify_samples,
+          s->register_samples, s->register_sweeps, (double)s->verify_threshold, s->verify_samples,
           (double)s->tx_target_dbm, (double)s->rx_target_dbm, s->rf_idle_minutes,
           s->brightness_pct);
 }
@@ -195,6 +195,8 @@ static void command_set(console_t *c, char *rest)
             s.register_range.step_hz = number;
         } else if (strcmp(key, "register_samples") == 0) {
             s.register_samples = narrow;
+        } else if (strcmp(key, "register_sweeps") == 0) {
+            s.register_sweeps = (narrow > UINT8_MAX) ? UINT8_MAX : (uint8_t)narrow;
         } else if (strcmp(key, "verify_samples") == 0) {
             s.verify_samples = narrow;
         } else if (strcmp(key, "rf_idle_minutes") == 0) {
@@ -301,8 +303,10 @@ static void command_profile(console_t *c, char *rest)
     } else {
         c->listing = LIST_DATA;
         c->list_index = 0;
-        reply(c, "OK slot=%" PRIu32 " points=%u start_hz=%" PRIu64 " step_hz=%" PRIu64, slot,
-              c->scratch.count, c->scratch.range.start_hz, c->scratch.range.step_hz);
+        reply(c, "OK slot=%" PRIu32 " points=%u start_hz=%" PRIu64 " step_hz=%" PRIu64
+              " sweeps=%u",
+              slot, c->scratch.count, c->scratch.range.start_hz, c->scratch.range.step_hz,
+              c->scratch.sweeps);
     }
 }
 
@@ -338,9 +342,11 @@ static const char *fault_rail(const rf_chain_t *chain)
 static void command_status(console_t *c)
 {
     const reader_t *r = c->reader;
-    reply(c, "OK rf=%s fault=%s rail=%s task=%s result=%s points=%" PRIu32 " total=%" PRIu32,
+    reply(c, "OK rf=%s fault=%s rail=%s task=%s result=%s points=%" PRIu32 " total=%" PRIu32
+          " sweep=%u sweeps=%u",
           rf_names[r->chain.state], fault_names[r->chain.fault], fault_rail(&r->chain),
-          task_names[r->task], result_names[r->result], r->points_done, r->sweep.count);
+          task_names[r->task], result_names[r->result], r->points_done, r->sweep.count, r->sweep_number,
+          r->sweeps);
 }
 
 static void run_line(console_t *c)
@@ -385,7 +391,7 @@ static void run_line(console_t *c)
         } else {
             c->listing = LIST_PROFILES;
             c->list_index = 0;
-            reply(c, "OK slots=%u", STORE_SLOTS);
+            reply(c, "OK slots=%" PRIu32, c->reader->store->slots);
         }
     } else {
         reply(c, "ERR unknown");
@@ -429,12 +435,13 @@ static void send_point(void *user, uint32_t index, const sweep_point_t *p)
     console_t *c = user;
     /* If there is no room the point is lost, and the PC sees it in the index. */
     if ((p->flags & POINT_VALID) == 0U || c->reader->sweep.cfg.output != SIRFA_OUT_TX) {
-        (void)event(c, "*POINT %" PRIu32 " %" PRIu64 " nan nan nan nan %u", index, p->freq_hz,
-                    p->flags);
+        (void)event(c, "*POINT %" PRIu32 " %" PRIu64 " nan nan nan nan %u %u", index, p->freq_hz,
+                    p->flags, c->reader->sweep_number);
     } else {
-        (void)event(c, "*POINT %" PRIu32 " %" PRIu64 " %.2f %.2f %.2f %.2f %u", index, p->freq_hz,
+        (void)event(c, "*POINT %" PRIu32 " %" PRIu64 " %.2f %.2f %.2f %.2f %u %u", index, p->freq_hz,
                     (double)p->tx_dbm, (double)p->reflected_dbm, (double)p->rx_dbm,
-                    (double)p->response_db, p->flags);
+                    (double)p->response_db, p->flags,
+                    c->reader->sweep_number);
     }
 }
 
@@ -455,23 +462,38 @@ static void prepare_done(console_t *c)
     c->done_pending = true;
 }
 
+/* The free slots are quick to check: this many in each call. */
+#define SLOTS_PER_POLL 64U
+
 static void send_profile(console_t *c)
 {
-    /* One slot in each call, so that the main loop keeps running. */
-    if (c->list_index >= STORE_SLOTS) {
+    sirfa_store_t *store = c->reader->store;
+    const profile_t *p = &c->scratch;
+    for (uint32_t i = 0; i < SLOTS_PER_POLL && c->list_index < store->slots; i++) {
+        if (store_used(store, c->list_index)) {
+            break;
+        }
+        c->list_index++;
+    }
+    const uint32_t slot = c->list_index;
+    if (slot >= store->slots) {
         c->listing = LIST_END;
         return;
     }
-    const uint32_t slot = c->list_index;
-    const profile_t *p = &c->scratch;
-    if (store_load(c->reader->store, slot, &c->scratch) == SIRFA_OK) {
-        const char *origin = reader_profile_is_foreign(c->reader, p) ? "other" : "this";
-        if (!event(c, "*PROFILE %" PRIu32 " %u %" PRIu64 " %" PRIu64 " %s %s", slot, p->count,
-                   p->range.start_hz, p->range.step_hz, origin, p->name)) {
-            return; /* tries the same slot again */
-        }
+    if (!store_used(store, slot)) {
+        return;
     }
-    c->list_index++;
+    /* One profile in each call, so that the main loop keeps running. If there is
+     * no room, it tries the same slot again. */
+    bool sent = false;
+    if (store_load(store, slot, &c->scratch) == SIRFA_OK) {
+        const char *origin = reader_profile_is_foreign(c->reader, p) ? "other" : "this";
+        sent = event(c, "*PROFILE %" PRIu32 " %u %" PRIu64 " %" PRIu64 " %s %s", slot, p->count,
+                     p->range.start_hz, p->range.step_hz, origin, p->name);
+    } else {
+        sent = event(c, "*DAMAGED %" PRIu32, slot);
+    }
+    c->list_index += sent ? 1U : 0U;
 }
 
 static void send_data(console_t *c)
@@ -520,10 +542,10 @@ void console_poll(console_t *c)
     follow_task(c);
     if (c->start_pending && c->reply_length == 0U) {
         const sweep_config_t *cfg = &c->reader->sweep.cfg;
-        c->start_pending = !event(c, "*START %s %" PRIu32 " %" PRIu64 " %" PRIu64 " %s",
+        c->start_pending = !event(c, "*START %s %" PRIu32 " %" PRIu64 " %" PRIu64 " %s %u",
                                   task_names[c->task], c->reader->sweep.count,
                                   cfg->range.start_hz, cfg->range.step_hz,
-                                  output_names[cfg->output]);
+                                  output_names[cfg->output], c->reader->sweeps);
     }
 
     (void)reader_poll(c->reader);

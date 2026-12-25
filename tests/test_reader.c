@@ -50,6 +50,7 @@ static void turn_on(void)
 {
     const settings_t settings = settings_default();
     sim_init(&sim, &hal);
+    sim_store_free(&memory);
     sim_store_init(&memory, &store);
     reader_init(&reader, &hal, &store, &settings, reader_id);
     reader.on_point = watch;
@@ -88,7 +89,8 @@ static void test_register_and_verify(void)
     register_tag();
     printf("register: %u points in %.2f s (simulated clock)\n", points,
            (sim.time_us - start) / 1e6);
-    CHECK_EQ(points, 401);
+    CHECK_EQ(points, 3 * 401); /* three sweeps */
+    CHECK_EQ(stored.sweeps, 3);
     CHECK_EQ(wrong_points, 0);
     CHECK_EQ(wrong_filter, 0);
     CHECK_EQ(low_attenuation_tunes, 0);
@@ -293,19 +295,75 @@ static void test_memory(void)
     memory.failing = false;
 
     register_tag();
-    for (uint32_t slot = 1; slot < STORE_SLOTS; slot++) {
-        CHECK_EQ(store_save(&store, &stored), slot);
+}
+
+/* The mean of the sweeps, with points that fail in some of them. */
+static uint64_t bad_hz;
+static unsigned bad_sweeps;
+
+static void break_sweeps(void *user, uint32_t index, const sweep_point_t *p)
+{
+    (void)user;
+    (void)index;
+    /* Called at the end of each point: prepares the next one. */
+    const bool next_is_bad = p->freq_hz + 10000000U == bad_hz && reader.sweep_number <= bad_sweeps;
+    sim.no_lock_from_ghz = next_is_bad ? (double)bad_hz / 1e9 - 0.001 : 0.0;
+    sim.no_lock_to_ghz = next_is_bad ? (double)bad_hz / 1e9 + 0.001 : 0.0;
+}
+
+static void test_average(void)
+{
+    static double noise[2];
+    for (int k = 0; k < 2; k++) {
+        turn_on();
+        settings_t s = reader.settings;
+        s.register_sweeps = (k == 0) ? 1 : SETTINGS_MAX_SWEEPS;
+        s.register_samples = 1;
+        CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+        sim.noise_v = 0.01;
+        CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+        run();
+        CHECK_EQ(points, 401U * s.register_sweeps);
+        for (int i = 0; i < 401; i++) {
+            const double error =
+                reader.measured.response_cdb[i] / 100.0 - sim_path_db(&sim, 4.0 + 0.01 * i);
+            noise[k] += error * error;
+        }
+        noise[k] = sqrt(noise[k] / 401.0);
     }
-    CHECK_EQ(store_save(&store, &stored), -1);
-    CHECK_EQ(store_delete(&store, 7), SIRFA_OK);
-    CHECK_EQ(store_delete(&store, 7), SIRFA_ERR_DATA);
-    CHECK_EQ(store_delete(&store, STORE_SLOTS), SIRFA_ERR_DATA);
-    CHECK_EQ(store_save(&store, &stored), 7);
+    printf("error with 1 sweep %.3f dB, with 10 sweeps %.3f dB\n", noise[0], noise[1]);
+    CHECK(noise[1] < noise[0] / 2.0);
+
+    turn_on();
+    reader.on_point = break_sweeps;
+    bad_hz = 5000000000ULL;
+    bad_sweeps = 1; /* two good readings in three */
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(profile_valid_points(&reader.measured), 401);
+    CHECK_EQ(reader.valid[100], 2);
+    CHECK_NEAR(reader.measured.response_cdb[100] / 100.0, sim_path_db(&sim, 5.0), 0.35);
+    bad_sweeps = 2;
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(profile_valid_points(&reader.measured), 400);
+    CHECK_EQ(reader.measured.response_cdb[100], PROFILE_NO_DATA);
+
+    /* STOP in the second sweep saves nothing. */
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    while (reader.sweep_number < 2U) {
+        reader_poll(&reader);
+    }
+    reader_stop(&reader);
+    CHECK_EQ(reader.result, RESULT_STOPPED);
+    CHECK_EQ(reader.saved_slot, -1);
+    CHECK(!store_used(&store, 2));
 }
 
 int main(void)
 {
     test_memory();
+    test_average();
     test_register_and_verify();
     test_missing_points();
     test_bad_levels();
@@ -314,5 +372,6 @@ int main(void)
     if (sim.violations != 0U) {
         printf("last violation: %s\n", sim.violation);
     }
+    sim_store_free(&memory);
     return CHECK_RESULT();
 }

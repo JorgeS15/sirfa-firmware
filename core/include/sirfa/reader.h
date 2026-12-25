@@ -31,10 +31,14 @@ typedef struct {
 
     reader_task_t task;
     reader_result_t result;
-    uint32_t points_done;
+    uint32_t points_done; /* in the current sweep */
+    uint8_t sweep_number; /* from 1 to sweeps */
+    uint8_t sweeps;
     sweep_point_t last_point;
 
     profile_t measured;       /* Register and Verify */
+    int32_t sum_cdb[SIRFA_MAX_POINTS]; /* Register: sum of the sweeps */
+    uint8_t valid[SIRFA_MAX_POINTS];   /* and number of readings in it */
     int saved_slot;           /* Register: slot of the new profile, or -1 */
     const profile_t *profile; /* Verify: profile chosen by the user */
     float score;              /* Verify: NCC */

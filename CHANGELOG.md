@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0] - 2026-12-25
+
+### Added
+- Register measures the tag in three sweeps and saves the mean. The number of sweeps is a setting, from 1 to 10.
+- Profiles are encrypted and authenticated with AES-GCM in the memory. `docs/storage.md` has the format.
+- `*DAMAGED` event, for profiles that were damaged or changed.
+
+### Changed
+- The number of slots depends on the memory: 16000 in the simulated reader, instead of 64.
+- `*START`, `*POINT`, `STATUS` and `PROFILE` have the number of the sweep or of sweeps at the end of the line.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

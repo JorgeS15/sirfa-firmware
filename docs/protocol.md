@@ -11,22 +11,22 @@ Programs must ignore events they do not know and extra fields at the end of a li
 | Command | Reply or effect |
 |---|---|
 | `HELLO` | `OK protocol=1 firmware=<version> reader=<24 hex digits> simulated=<0 or 1>`. An `*RF` event follows |
-| `STATUS` | `OK rf=<state> fault=<fault> rail=<rail> task=<task> result=<result> points=<done> total=<all>` |
+| `STATUS` | `OK rf=<state> fault=<fault> rail=<rail> task=<task> result=<result> points=<done> total=<all> sweep=<number> sweeps=<all>` |
 | `RF ON` | Starts the power sequence. `*RF` tells when it is ready |
 | `RF OFF` | Stops the measurement and turns the RF chain off |
 | `RF CONFIRM` | Clears a fault. The RF chain stays off |
 | `STOP` | Stops the measurement or the list that is being sent |
-| `REGISTER <name>` | Measures a tag and saves its profile. The name has 1 to 23 characters and can have spaces |
+| `REGISTER <name>` | Measures a tag, in `register_sweeps` sweeps, and saves the mean. The name has 1 to 23 characters and can have spaces |
 | `VERIFY <slot>` | Measures a tag and compares it with a profile |
 | `TONE <output> <hz>` | One frequency, until `STOP` |
 | `SWEEP <output> <start_hz> <stop_hz> <step_hz> <dwell_us>` | Linear sweep, not saved. The dwell time only counts on RF8, RF16 and RF32 |
-| `PROFILES` | `OK slots=64`, one `*PROFILE` for each profile, and `*END` |
-| `PROFILE <slot>` | `OK slot=<slot> points=<n> start_hz=<hz> step_hz=<hz>`, one `*DATA` for each point, and `*END` |
+| `PROFILES` | `OK slots=<slots>`, one `*PROFILE` or `*DAMAGED` for each used slot, and `*END` |
+| `PROFILE <slot>` | `OK slot=<slot> points=<n> start_hz=<hz> step_hz=<hz> sweeps=<n>`, one `*DATA` for each point, and `*END` |
 | `DELETE <slot>` | Deletes a profile |
 | `GET` | `OK` and all the settings, as `key=value` |
 | `SET <key> <value> [<key> <value> ...]` | Changes settings, all or none |
 
-Commands are in capital letters. Frequencies are whole numbers in Hz. Slots go from 0 to 63.
+Commands are in capital letters. Frequencies are whole numbers in Hz. Slots count from 0, and `PROFILES` tells how many there are.
 
 | Output | Range | Grid |
 |---|---|---|
@@ -41,7 +41,7 @@ The start and the step must be multiples of the grid, and a sweep has at most 20
 |---|---|
 | `ERR arg` | An argument is missing, wrong or out of range |
 | `ERR state` | Not possible now: the RF chain is not ready, or something is still running |
-| `ERR data` | The slot has no profile, or the memory failed |
+| `ERR data` | The slot has no intact profile, or the memory failed |
 | `ERR unknown` | The command does not exist |
 
 ## Events
@@ -49,14 +49,15 @@ The start and the step must be multiples of the grid, and a sweep has at most 20
 | Event | Meaning |
 |---|---|
 | `*RF <state> <fault> <rail>` | The RF chain changed state |
-| `*START <task> <total> <start_hz> <step_hz> <output>` | A measurement started, from the PC or on the screen |
-| `*POINT <index> <hz> <tx_dbm> <reflected_dbm> <rx_dbm> <response_db> <flags>` | One point. Without a reading, the four levels are `nan` |
+| `*START <task> <total> <start_hz> <step_hz> <output> <sweeps>` | A measurement started, from the PC or on the screen. `total` is the number of points of one sweep |
+| `*POINT <index> <hz> <tx_dbm> <reflected_dbm> <rx_dbm> <response_db> <flags> <sweep>` | One point. The index starts again in each sweep, and sweeps count from 1. Without a reading, the four levels are `nan` |
 | `*DONE <task> <result>` | The measurement ended. `register done` adds `slot=<slot>`. `verify pass` and `verify fail` add `ncc=<value> compared=<points>` |
 | `*PROFILE <slot> <points> <start_hz> <step_hz> <this or other> <name>` | A stored profile, made by this reader or by another one |
+| `*DAMAGED <slot>` | The slot has a profile that is damaged or was changed. It can only be deleted |
 | `*DATA <index> <hz> <response_db or nan>` | One point of a stored profile |
 | `*END` | End of the list |
 
-If the PC does not read fast enough, `*POINT` events are lost and the index skips. The profile is complete in the reader and `PROFILE <slot>` gives all its points. The other events are not lost.
+If the PC does not read fast enough, `*POINT` events are lost and the index skips. The profile is complete in the reader and `PROFILE <slot>` gives all its points. If the RF chain changes state several times meanwhile, only the last state is sent. The other events are not lost.
 
 `response_db` is `rx_dbm` minus `tx_dbm`. It includes the gain of the RX chain and there is no calibration yet, so it is a relative magnitude.
 
@@ -84,7 +85,7 @@ The flags of a point are the sum of:
 
 ## Settings
 
-`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `verify_threshold`, `verify_samples`, `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`
+`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`
 
 They go back to their defaults when the reader restarts, until the firmware saves them in the flash.
 
@@ -92,7 +93,7 @@ They go back to their defaults when the reader restarts, until the firmware save
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.2.0 reader=000000000000000000000000 simulated=1
+< OK protocol=1 firmware=0.3.0 reader=000000000000000000000000 simulated=1
 < *RF off none none
 > RF ON
 < OK
@@ -100,9 +101,9 @@ They go back to their defaults when the reader restarts, until the firmware save
 < *RF ready none none
 > REGISTER Tag 1
 < OK
-< *START register 401 4000000000 10000000 TX
+< *START register 401 4000000000 10000000 TX 3
 < *RF emitting none none
-< *POINT 0 4000000000 12.99 3.01 -19.04 -32.03 1
+< *POINT 0 4000000000 12.99 3.01 -19.04 -32.03 1 1
   ...
 < *DONE register done slot=0
 < *RF ready none none

@@ -15,9 +15,13 @@ static void handle_point(void *user, uint32_t index, const sweep_point_t *point)
     reader_t *r = user;
     r->last_point = *point;
     r->points_done = index + 1U;
-    if (r->task == TASK_REGISTER || r->task == TASK_VERIFY) {
-        r->measured.response_cdb[index] =
-            sweep_point_usable(point) ? profile_encode_db(point->response_db) : PROFILE_NO_DATA;
+    const int16_t cdb =
+        sweep_point_usable(point) ? profile_encode_db(point->response_db) : PROFILE_NO_DATA;
+    if (r->task == TASK_VERIFY) {
+        r->measured.response_cdb[index] = cdb;
+    } else if (r->task == TASK_REGISTER && cdb != PROFILE_NO_DATA) {
+        r->sum_cdb[index] += cdb;
+        r->valid[index]++;
     }
     if (r->on_point != NULL) {
         r->on_point(r->on_point_user, index, point);
@@ -93,6 +97,8 @@ static sirfa_status_t start(reader_t *r, reader_task_t task, const sweep_config_
         return status;
     }
     r->task = task;
+    r->sweep_number = 1;
+    r->sweeps = 1;
     r->result = RESULT_NONE;
     r->points_done = 0;
     r->saved_slot = -1;
@@ -123,6 +129,7 @@ static void prepare_measured(reader_t *r, const sweep_config_t *cfg, const char 
     m->range.stop_hz = m->range.start_hz + (m->count - 1U) * m->range.step_hz;
     m->tx_target_cdbm = profile_encode_db(cfg->tx_target_dbm);
     m->samples = cfg->samples;
+    m->sweeps = r->sweeps;
     for (size_t i = 0; i < m->count; i++) {
         m->response_cdb[i] = PROFILE_NO_DATA;
     }
@@ -136,6 +143,9 @@ sirfa_status_t reader_register(reader_t *r, const char *name)
     const sweep_config_t cfg = base_config(r);
     const sirfa_status_t status = start(r, TASK_REGISTER, &cfg);
     if (status == SIRFA_OK) {
+        r->sweeps = r->settings.register_sweeps;
+        memset(r->sum_cdb, 0, sizeof r->sum_cdb);
+        memset(r->valid, 0, sizeof r->valid);
         prepare_measured(r, &cfg, name);
     }
     return status;
@@ -186,10 +196,41 @@ static bool tone_ok(const reader_t *r)
     return (r->last_point.flags & POINT_VALID) != 0U && hal->synth_locked(hal->ctx);
 }
 
+/* Mean in dB. A point needs a reading in more than half of the sweeps. */
+static void average_sweeps(reader_t *r)
+{
+    for (size_t i = 0; i < r->measured.count; i++) {
+        const int32_t n = r->valid[i];
+        if (2 * n > r->sweeps) {
+            const int32_t half = (r->sum_cdb[i] < 0) ? -n / 2 : n / 2;
+            r->measured.response_cdb[i] = (int16_t)((r->sum_cdb[i] + half) / n);
+        }
+    }
+}
+
+/* Starts the next sweep of Register, if there is one. */
+static bool next_sweep(reader_t *r)
+{
+    if (r->sweep_number >= r->sweeps) {
+        return false;
+    }
+    const sweep_config_t cfg = r->sweep.cfg;
+    if (sweep_start(&r->sweep, &cfg, handle_point, r) != SIRFA_OK) {
+        return false;
+    }
+    r->sweep_number++;
+    r->points_done = 0;
+    return true;
+}
+
 static void sweep_finished(reader_t *r)
 {
     switch (r->task) {
     case TASK_REGISTER:
+        if (next_sweep(r)) {
+            break;
+        }
+        average_sweeps(r);
         if (!enough_points(profile_valid_points(&r->measured), r->measured.count)) {
             finish(r, RESULT_NO_DATA);
         } else {

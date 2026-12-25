@@ -7,6 +7,7 @@ settings_t settings_default(void)
     return (settings_t){
         .register_range = {4000U * SIRFA_MHZ, 8000U * SIRFA_MHZ, 10U * SIRFA_MHZ},
         .register_samples = 16,
+        .register_sweeps = 3,
         /* Placeholder: the real value comes from the measurements of the tags. */
         .verify_threshold = 0.95f,
         .verify_samples = 16,
@@ -23,6 +24,7 @@ bool settings_valid(const settings_t *s)
 {
     return sweep_point_count(SIRFA_OUT_TX, &s->register_range) >= 2U &&
            s->register_samples >= 1U && s->register_samples <= 1024U &&
+           s->register_sweeps >= 1U && s->register_sweeps <= SETTINGS_MAX_SWEEPS &&
            s->verify_samples >= 1U && s->verify_samples <= 1024U &&
            s->verify_threshold >= 0.0f && s->verify_threshold <= 1.0f &&
            s->tx_target_dbm >= -20.0f && s->tx_target_dbm <= 13.0f &&

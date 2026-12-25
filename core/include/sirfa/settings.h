@@ -4,10 +4,13 @@
 
 #include "sirfa/types.h"
 
+#define SETTINGS_MAX_SWEEPS 10U
+
 typedef struct {
     /* Register tag. The profile keeps these, and Verify tag uses them. */
     sirfa_range_t register_range;
     uint16_t register_samples; /* conversions averaged at each point */
+    uint8_t register_sweeps;   /* sweeps averaged */
 
     /* Verify tag */
     float verify_threshold; /* PASS if the NCC is at or above it */

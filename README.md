@@ -2,7 +2,7 @@
 
 Firmware of the SIRFA reader (System of Interrogation via RF for Authentication). It runs on the STM32H7B3 of the [SIRFA_MB board](https://github.com/JorgeS15/sirfa-hardware).
 
-Version 0.2 has the measurement logic, the [serial protocol](docs/protocol.md) for the PC and a simulated reader. Everything runs on a PC and no board is needed. The code for the STM32 comes in version 0.3.
+Version 0.3 has the measurement logic, the [serial protocol](docs/protocol.md) for the PC, the [encrypted memory](docs/storage.md) of the tag profiles and a simulated reader. Everything runs on a PC and no board is needed. The code for the STM32 comes in version 0.4.
 
 ## Build and test
 
