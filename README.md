@@ -53,7 +53,7 @@ mkdir -p build/web
 sim/web/build.sh build/web/index.html
 ```
 
-This needs clang and wasm-ld, on Linux, and Internet access to download LVGL. The result is one HTML file that opens in any browser. The logic (`core`) and the drawing (`ui`) are those of the board.
+This needs clang and wasm-ld, on Linux, and Internet access to download LVGL. The result is one HTML file that opens in any browser. The logic (`core`) and the drawing (`ui`) are those of the board. The page shares its look (`sim/web/site.css`) with the 3D view of the boards, in sirfa-hardware.
 
 [docs/screen.md](docs/screen.md) explains how the screen is organized and tested.
 

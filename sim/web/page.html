@@ -1,58 +1,86 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Simulador do leitor SIRFA</title>
-<meta name="claude:search" content="Simulador interativo do ecrã tátil de 800 × 480 do leitor SIRFA. A pessoa carrega nos botões para ligar a cadeia RF, registar tags, validar uma tag contra todas as da memória, usar o controlo manual, mudar as definições, ligar e desligar o AGC e trocar entre inglês e português. A lógica e o desenho são o firmware real, compilado para o navegador. Fundo azul-escuro, ecrã branco e traço magenta.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIRFA reader simulator</title>
+<meta name="description" content="Interactive simulator of the touch screen of the SIRFA reader. It runs the firmware in the browser.">
+<link rel="icon" href="data:,">
 <style>
-:root{--navy:#0b1f4b;--deep:#081737;--mag:#c70d50;--ink:#10203f;--soft:#e9eef8;--line:#c3cde2;--mute:#53617f;--ok:#0a6e48}
-:root{color-scheme:light dark;--bg:light-dark(#0b1f4b,#070f26);--panel:light-dark(#fff,#111d3d);--pink:light-dark(#0b1f4b,#eef2fb)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:#fff;font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Red Hat Display",system-ui,sans-serif}
-button{font:inherit;color:inherit;cursor:pointer;border:0}
-button:focus-visible{outline:3px solid #ff7db0;outline-offset:2px}
-.wrap{max-width:1180px;margin:auto;padding:28px max(16px,3vw)}
-h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px}
-.lead{margin:0 0 22px;max-width:62ch;color:#d5def2}
-.bench{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:26px;align-items:start}
+@SITE_CSS@
+</style>
+<style>
 /* The reader: a black module around the panel */
-.case{background:linear-gradient(#20242e,#0c0e13);border-radius:clamp(10px,2vw,20px);padding:clamp(8px,2vw,20px);box-shadow:0 1px 0 #4a5162 inset,0 18px 40px #0007}
-#fit{position:relative;overflow:hidden;aspect-ratio:800/480;background:#fff}
-#scr{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;user-select:none}
-#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
-fieldset{border:0;padding:0;margin:0 0 20px}legend{padding:0;margin-bottom:8px;font-weight:600}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.opts button{min-height:44px;border-radius:8px;background:#ffffff1c;color:#fff}
-.opts button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:600}
-.notes{background:var(--panel);color:var(--pink)}
-.notes .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 44px}
-h2{font-size:22px;margin:0 0 6px}.notes p,.notes ol{margin:0;padding:0}.notes ol{padding-left:1.3em}
-@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 26px}}
+.page { min-height: calc(100vh - 53px); }
+.stage { padding: clamp(12px, 3vw, 40px); }
+.stage > * { max-width: 1000px; margin-inline: auto; }
+.case { background: linear-gradient(#20242e, #0c0e13); border-radius: clamp(8px, 2vw, 20px); padding: clamp(6px, 2vw, 20px); box-shadow: inset 0 1px 0 #4a5162, 0 14px 32px #0005; }
+#fit { position: relative; overflow: hidden; aspect-ratio: 800 / 480; background: #fff; }
+#fit p { padding: 24px; color: #17202a; }
+#scr { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; user-select: none; }
+#dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 36px; margin-top: 12px; }
+.notes p, .notes ol { margin: 0; color: var(--ink); }
+.notes ol { padding-left: 1.3em; }
+/* On a phone, the controls go between the screen and the notes. */
+@media (max-width: 760px) {
+  .stage { display: contents; }
+  .case { margin: 12px; }
+  aside { order: 1; }
+  .notes { order: 2; margin: 0; padding: 0 16px 24px; }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Simulador do leitor SIRFA</h1>
-  <p class="lead">Carrega nos botões do ecrã como farias no leitor. Quem responde é o firmware @VERSION@, a correr nesta página com um leitor simulado.</p>
-  <div class="bench">
-    <div class="case"><div id="fit"><canvas id="scr" width="800" height="480" role="img" aria-label="Ecrã tátil do leitor">O teu navegador não mostra este ecrã.</canvas><div id="dim"></div></div></div>
-    <div class="side">
-      <fieldset><legend>Entre as antenas</legend><div class="opts" id="tags"></div></fieldset>
-      <fieldset><legend>Avarias</legend><div class="opts">
-        <button id="jack" aria-pressed="false">Tirar o jack</button><button id="lock" aria-pressed="false">PLL sem lock</button></div></fieldset>
-      <fieldset><legend>Relógio</legend><div class="opts" id="speeds"></div></fieldset>
-    </div>
+<header class="site">
+  <strong>SIRFA</strong>
+  <nav>
+    <a href="https://jorges15.github.io/sirfa-hardware/" data-t="boards"></a>
+    <a href="https://jorges15.github.io/sirfa-firmware/" aria-current="page" data-t="simulator"></a>
+    <a href="https://jorges15.github.io/sirfa-rf-budget/" data-t="budget"></a>
+  </nav>
+  <a class="repo" href="https://github.com/JorgeS15/sirfa-firmware">GitHub</a>
+  <button id="lang"></button>
+</header>
+<div class="page">
+<main class="stage">
+  <div class="case"><div id="fit"><canvas id="scr" width="800" height="480" role="img"></canvas><div id="dim"></div></div></div>
+  <div class="notes">
+    <section><h2 data-t="try"></h2><ol id="steps"></ol></section>
+    <section><h2 data-t="real"></h2><p data-t="realText"></p></section>
+    <section><h2 data-t="invented"></h2><p data-t="inventedText"></p></section>
   </div>
+</main>
+<aside>
+  <h1 data-t="title"></h1>
+  <p data-t="help"></p>
+
+  <h2 data-t="antennas"></h2>
+  <div class="buttons" id="tags">
+    <button data-v="1">Tag A</button>
+    <button data-v="2">Tag B</button>
+    <button data-v="3">Tag C</button>
+    <button data-v="0" data-t="nothing"></button>
+  </div>
+
+  <h2 data-t="faults"></h2>
+  <div class="buttons">
+    <button id="jack" aria-pressed="false" data-t="jack"></button>
+    <button id="lock" aria-pressed="false" data-t="lock"></button>
+  </div>
+
+  <h2 data-t="clock"></h2>
+  <div class="buttons" id="speeds">
+    <button data-v="1" data-t="realTime"></button>
+    <button data-v="4">4×</button>
+  </div>
+
+  <footer>
+    <p><span data-t="version"></span> @VERSION@</p>
+    <p><a href="https://github.com/JorgeS15/sirfa-firmware" data-t="files"></a></p>
+  </footer>
+</aside>
 </div>
-<div class="notes"><div class="wrap">
-  <div><h2>Para experimentar</h2><ol><li>Valida com a Tag A entre as antenas: o leitor diz que tag é.</li><li>Troca para a Tag C, que não está na memória, e valida outra vez. Depois regista-a.</li><li>Regista a Tag A uma segunda vez e valida: o leitor não consegue escolher.</li><li>Liga a privacidade em Settings, Reader.</li><li>Desliga o AGC de TX no controlo manual e vê a potência mudar com a frequência.</li><li>Tira o jack a meio de uma medição.</li></ol></div>
-  <div><h2>O que é firmware</h2><p>O ecrã, a cadeia RF, os varrimentos, o controlo de nível, a NCC, a memória cifrada, as definições e os tempos previstos são o código do repositório, o mesmo que o STM32 vai correr. Nada foi ainda testado na placa.</p></div>
-  <div><h2>O que é inventado</h2><p>As tags e o percurso entre as antenas. Os valores de NCC e as curvas não dizem nada sobre tags reais. O tempo por leitura (1 µs) e por ponto só ficam certos quando forem medidos na placa.</p></div>
-</div></div>
 <script type="text/plain" id="wasm">
 @WASM@
 </script>
@@ -60,6 +88,43 @@ h2{font-size:22px;margin:0 0 6px}.notes p,.notes ol{margin:0;padding:0}.notes ol
 {
 const $=(id)=>document.getElementById(id), scr=$('scr'), W=scr.width, H=scr.height;
 let f, picture, last=0, speed=1;
+
+/* ---- Texts of the page. The screen follows the language of the reader's settings. ---- */
+const TEXT={
+  en:{
+    boards:'Boards in 3D',simulator:'Simulator',budget:'RF budget',title:'SIRFA reader simulator',
+    help:'Press the buttons on the screen as you would on the reader. The firmware answers, running in this page with a simulated reader.',
+    antennas:'Between the antennas',nothing:'Nothing',faults:'Faults',jack:'Unplug the jack',lock:'PLL without lock',clock:'Clock',realTime:'Real time',
+    version:'Firmware',files:'Source code on GitHub',screen:'Touch screen of the reader',failed:'The firmware did not start in this browser: ',
+    try:'Things to try',real:'What is firmware',invented:'What is invented',
+    realText:'The screen, the RF chain, the sweeps, the level control, the NCC, the encrypted memory, the settings and the expected times are the code of the repository, the same that the STM32 will run. Nothing has been tested on the board yet.',
+    inventedText:'The tags and the path between the antennas. The NCC values and the curves say nothing about real tags. The time per reading (1 µs) and per point will only be right after they are measured on the board.',
+    steps:['Verify with Tag A between the antennas: the reader says which tag it is.','Change to Tag C, which is not in the memory, and verify again. Then register it.','Register Tag A a second time and verify: the reader cannot choose.','Turn on Privacy in Settings, Reader.','Turn off the TX AGC in Manual control and see the power change with the frequency.','Unplug the jack during a measurement.'],
+  },
+  pt:{
+    boards:'Placas em 3D',simulator:'Simulador',budget:'Balanço RF',title:'Simulador do leitor SIRFA',
+    help:'Carrega nos botões do ecrã como farias no leitor. Quem responde é o firmware, a correr nesta página com um leitor simulado.',
+    antennas:'Entre as antenas',nothing:'Nada',faults:'Avarias',jack:'Tirar o jack',lock:'PLL sem lock',clock:'Relógio',realTime:'Tempo real',
+    version:'Firmware',files:'Código no GitHub',screen:'Ecrã tátil do leitor',failed:'O firmware não arrancou neste navegador: ',
+    try:'Para experimentar',real:'O que é firmware',invented:'O que é inventado',
+    realText:'O ecrã, a cadeia RF, os varrimentos, o controlo de nível, a NCC, a memória cifrada, as definições e os tempos previstos são o código do repositório, o mesmo que o STM32 vai correr. Nada foi ainda testado na placa.',
+    inventedText:'As tags e o percurso entre as antenas. Os valores de NCC e as curvas não dizem nada sobre tags reais. O tempo por leitura (1 µs) e por ponto só ficam certos quando forem medidos na placa.',
+    steps:['Valida com a Tag A entre as antenas: o leitor diz que tag é.','Troca para a Tag C, que não está na memória, e valida outra vez. Depois regista-a.','Regista a Tag A uma segunda vez e valida: o leitor não consegue escolher.','Liga a privacidade em Definições, Leitor.','Desliga o AGC de TX no controlo manual e vê a potência mudar com a frequência.','Tira o jack a meio de uma medição.'],
+  },
+};
+/* The choice is shared with the other SIRFA pages on the same site; English comes first. */
+let lang='en';
+try{if(localStorage.getItem('sirfa-lang')==='pt')lang='pt'}catch{/* private window */}
+const translate=()=>{
+  const t=TEXT[lang],other=lang==='pt'?'en':'pt',b=$('lang');
+  document.documentElement.lang=lang;document.title=t.title;
+  document.querySelectorAll('[data-t]').forEach((e)=>{e.textContent=t[e.dataset.t]});
+  $('steps').replaceChildren(...t.steps.map((x)=>Object.assign(document.createElement('li'),{textContent:x})));
+  scr.setAttribute('aria-label',t.screen);
+  b.textContent=other.toUpperCase();b.lang=other;b.setAttribute('aria-label',other==='pt'?'Mudar para português':'Switch to English');
+};
+$('lang').addEventListener('click',()=>{lang=lang==='pt'?'en':'pt';try{localStorage.setItem('sirfa-lang',lang)}catch{/* private window */}translate()});
+translate();
 
 /* ---- Screen: the firmware draws it, and the page copies the image ---- */
 const canvas=scr.getContext('2d');
@@ -80,9 +145,9 @@ scr.addEventListener('pointermove',(e)=>{if(f&&e.buttons)touch(e,1)});
 for(const name of ['pointerup','pointercancel'])scr.addEventListener(name,(e)=>{if(f)release=e});
 
 /* ---- Controls outside the screen ---- */
-const choose=(id,items,now,pick)=>{
-  const draw=(v)=>{$(id).innerHTML=items.map(([t,x])=>`<button id="${id}-${x}" data-v="${x}" aria-pressed="${x===v}">${t}</button>`).join('')};
-  draw(now);$(id).addEventListener('click',(e)=>{const b=e.target.closest('button');if(b){pick(+b.dataset.v);draw(+b.dataset.v);$(b.id).focus()}});
+const choose=(id,now,pick)=>{
+  const buttons=[...$(id).children],mark=(v)=>buttons.forEach((b)=>b.setAttribute('aria-pressed',+b.dataset.v===v));
+  mark(now);buttons.forEach((b)=>b.addEventListener('click',()=>{pick(+b.dataset.v);mark(+b.dataset.v)}));
 };
 const toggle=(id,set)=>$(id).addEventListener('click',()=>{const on=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',on);set(on)});
 
@@ -99,12 +164,12 @@ const boot=async()=>{
   const bytes=Uint8Array.from(atob($('wasm').textContent.trim()),(c)=>c.charCodeAt(0));
   const {instance}=await WebAssembly.instantiate(bytes,{env:{sin:Math.sin,pow:Math.pow,log10:Math.log10}});
   f=instance.exports;f.web_init();
-  choose('tags',[['Tag A',1],['Tag B',2],['Tag C',3],['Nada',0]],1,(v)=>f.web_tag(v));
-  choose('speeds',[['Tempo real',1],['4×',4]],1,(v)=>{speed=v});
+  choose('tags',1,(v)=>f.web_tag(v));
+  choose('speeds',1,(v)=>{speed=v});
   toggle('jack',(on)=>f.web_supply(on?0:1));toggle('lock',(on)=>f.web_break_lock(on?1:0));
   requestAnimationFrame((t)=>{last=t;frame(t)});
 };
-boot().catch((e)=>{const p=document.createElement('p');p.style.cssText='padding:30px;margin:0;color:#10203f';p.textContent='O firmware não arrancou neste navegador: '+e.message;scr.replaceWith(p)});
+boot().catch((e)=>{const p=document.createElement('p');p.textContent=TEXT[lang].failed+e.message;scr.replaceWith(p)});
 }
 </script>
 </body>

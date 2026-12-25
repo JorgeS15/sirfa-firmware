@@ -31,7 +31,9 @@ $build -DSIRFA_VERSION="\"$version\"" -O2 -Wall -Wextra -nostdlib -fno-builtin-m
     core/src/store.c core/src/sweep.c sim/sim_reader.c sim/sim_store.c \
     ui/src/*.c ui/fonts/*.c sim/web/libc/libc.c sim/web/web.c "$tmp"/lvgl.o/*.o
 { base64 -w0 "$tmp/sirfa.wasm"; echo; } > "$tmp/wasm.txt"
-sed "s/@VERSION@/$version/" sim/web/page.html | sed -e "/@WASM@/{r $tmp/wasm.txt
+sed "s/@VERSION@/$version/" sim/web/page.html | sed -e "/@SITE_CSS@/{r sim/web/site.css
+d
+}" -e "/@WASM@/{r $tmp/wasm.txt
 d
 }" > "$out"
 ls -l "$tmp/sirfa.wasm" "$out"
