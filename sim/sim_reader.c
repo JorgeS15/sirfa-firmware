@@ -277,6 +277,7 @@ void sim_init(sim_reader_t *s, sirfa_hal_t *hal)
     *hal = (sirfa_hal_t){
         .ctx = s,
         .now_us = hal_now,
+        .sample_ns = 1000,
         .supply_ok = hal_supply,
         .rail_enable = hal_rail,
         .rail_good = hal_rail_good,

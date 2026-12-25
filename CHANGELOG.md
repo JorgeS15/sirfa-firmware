@@ -1,5 +1,76 @@
 # Changelog
 
+## [0.8.1] - 2026-12-25
+
+### Added
+- Workflow that puts the simulator of the screen on GitHub Pages after each change to `main`.
+
+## [0.8.0] - 2026-12-25
+
+### Added
+- Program for the SIRFA_MB board (STM32H7B3): clocks, power sequence with the I/O expander, ADF4371, attenuators, filter, detectors, external flash, USB serial port and watchdog. It compiles, but has not run on hardware yet. The screen comes next.
+- Key of the profiles, made by each reader on its first start.
+- The settings are kept in the external flash.
+- `board` and `board-debug` presets, and a CI job that builds the firmware and keeps the `.elf`, `.bin` and `.hex` files.
+
+### Changed
+- AES-GCM is part of `core`, and its authentication works with 32-bit words.
+
+## [0.7.1] - 2026-12-25
+
+### Changed
+- The default target of the RX detector is -54.5 dBm, the value of the RF budget tool, instead of -50 dBm.
+- The fixed attenuation of TX is at least 6.5 dB, so that the amplifier stays below its P1dB when the AGC is off.
+
+## [0.7.0] - 2026-12-25
+
+### Added
+- Identify: measures a tag once, compares it with all the profiles in the memory and returns the one that matches. `IDENTIFY` command, and `ambiguous` and `no_profiles` results.
+- `identify_margin` setting, the smallest distance between the best profile and the second one.
+- `privacy` setting, which hides the responses on the screen.
+
+### Changed
+- In the simulator of the screen, Verify tag compares with all the tags unless one profile is chosen, and Settings has two pages.
+
+## [0.6.0] - 2026-12-25
+
+### Added
+- The AGC of TX and the one of RX can be turned off. The attenuators then stay at a fixed attenuation.
+- Setting for the language of the screen, English or Portuguese.
+- The simulator of the screen has the AGC, the output power and a button to change the language.
+
+## [0.5.0] - 2026-12-25
+
+### Added
+- Expected time of Register, Verify and sweeps, with `point_us` and `sample_ns` in `HELLO` so that the PC shows the same value.
+- Simulator of the 800 × 480 screen, as a web page that runs the firmware compiled to WebAssembly. The drawing of the screen is a prototype.
+
+## [0.4.0] - 2026-12-25
+
+### Added
+- Settings for the number of sweeps of Verify (`verify_sweeps`) and for the smallest share of usable points (`min_usable_pct`).
+
+## [0.3.0] - 2026-12-25
+
+### Added
+- Register measures the tag in three sweeps and saves the mean. The number of sweeps is a setting, from 1 to 10.
+- Profiles are encrypted and authenticated with AES-GCM in the memory. `docs/storage.md` has the format.
+- `*DAMAGED` event, for profiles that were damaged or changed.
+
+### Changed
+- The number of slots depends on the memory: 16000 in the simulated reader, instead of 64.
+- `*START`, `*POINT`, `STATUS` and `PROFILE` have the number of the sweep or of sweeps at the end of the line.
+
+## [0.2.0] - 2026-12-25
+
+### Added
+- Serial protocol for the PC, described in `docs/protocol.md`: RF chain, Register, Verify, tone, sweep, profiles and settings.
+- `sirfa-sim serve`, which speaks the protocol on stdin and stdout, in real time.
+- Memory for 64 profiles. The simulated one is lost when the program ends.
+
+### Changed
+- Register saves the profile by itself, and reports when the memory is full or fails.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

@@ -3,11 +3,14 @@
 
 #include "check.h"
 #include "sim_reader.h"
+#include "sim_store.h"
 #include "sirfa/attenuator.h"
 #include "sirfa/reader.h"
 
 static sim_reader_t sim;
 static sirfa_hal_t hal;
+static sim_store_t memory;
+static sirfa_store_t store;
 static reader_t reader;
 static profile_t stored;
 static const uint8_t reader_id[PROFILE_READER_SIZE] = {1, 2, 3};
@@ -47,7 +50,9 @@ static void turn_on(void)
 {
     const settings_t settings = settings_default();
     sim_init(&sim, &hal);
-    reader_init(&reader, &hal, &settings, reader_id);
+    sim_store_free(&memory);
+    sim_store_init(&memory, &store);
+    reader_init(&reader, &hal, &store, &settings, reader_id);
     reader.on_point = watch;
     points = wrong_points = wrong_filter = low_attenuation_tunes = 0;
     CHECK_EQ(reader_register(&reader, "early"), SIRFA_ERR_STATE);
@@ -64,7 +69,8 @@ static void register_tag(void)
     CHECK_EQ(reader.chain.state, RF_EMITTING);
     run();
     CHECK_EQ(reader.result, RESULT_DONE);
-    stored = reader.measured;
+    CHECK_EQ(store_load(&store, (uint32_t)reader.saved_slot, &stored), SIRFA_OK);
+    CHECK(memcmp(&stored, &reader.measured, sizeof stored) == 0);
 }
 
 static void check_silent(void)
@@ -81,9 +87,13 @@ static void test_register_and_verify(void)
     turn_on();
     const uint32_t start = sim.time_us;
     register_tag();
-    printf("register: %u points in %.2f s (simulated clock)\n", points,
-           (sim.time_us - start) / 1e6);
-    CHECK_EQ(points, 401);
+    const double seconds = (sim.time_us - start) / 1e6;
+    const double expected = (double)reader_register_time_us(&reader, &reader.settings) / 1e6;
+    printf("register: %u points in %.2f s, expected %.2f s (simulated clock)\n", points, seconds,
+           expected);
+    CHECK_NEAR(seconds, expected, 0.02 * expected);
+    CHECK_EQ(points, 3 * 401); /* three sweeps */
+    CHECK_EQ(stored.sweeps, 3);
     CHECK_EQ(wrong_points, 0);
     CHECK_EQ(wrong_filter, 0);
     CHECK_EQ(low_attenuation_tunes, 0);
@@ -135,6 +145,18 @@ static void test_missing_points(void)
     CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
     run();
     CHECK_EQ(reader.result, RESULT_NO_DATA);
+
+    /* The share of points is a setting, and so are the sweeps of Verify. */
+    settings_t s = reader.settings;
+    s.min_usable_pct = 70;
+    s.verify_sweeps = 2;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    points = 0;
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(points, 2 * 401);
+    CHECK_EQ(reader.compared, 300);
+    CHECK_EQ(reader.result, RESULT_PASS);
     CHECK_EQ(sim.violations, 0);
 }
 
@@ -263,6 +285,7 @@ static void test_manual(void)
     CHECK_EQ(reader.points_done, 11);
     CHECK_EQ(reader.result, RESULT_DONE);
     CHECK(sim.time_us - start >= 11U * (3254U + 1000U));
+    CHECK_NEAR(sim.time_us - start, 11U * (SWEEP_POINT_US + 1000U), 0.02 * 47000.0);
     check_silent();
 
     /* Values the screen must refuse. */
@@ -278,8 +301,237 @@ static void test_manual(void)
     CHECK_EQ(sim.violations, 0);
 }
 
+static void test_memory(void)
+{
+    turn_on();
+    memory.failing = true;
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.result, RESULT_NOT_SAVED);
+    memory.failing = false;
+
+    register_tag();
+}
+
+/* The mean of the sweeps, with points that fail in some of them. */
+static uint64_t bad_hz;
+static unsigned bad_sweeps;
+
+static void break_sweeps(void *user, uint32_t index, const sweep_point_t *p)
+{
+    (void)user;
+    (void)index;
+    /* Called at the end of each point: prepares the next one. */
+    const bool next_is_bad = p->freq_hz + 10000000U == bad_hz && reader.sweep_number <= bad_sweeps;
+    sim.no_lock_from_ghz = next_is_bad ? (double)bad_hz / 1e9 - 0.001 : 0.0;
+    sim.no_lock_to_ghz = next_is_bad ? (double)bad_hz / 1e9 + 0.001 : 0.0;
+}
+
+static void test_average(void)
+{
+    static double noise[2];
+    for (int k = 0; k < 2; k++) {
+        turn_on();
+        settings_t s = reader.settings;
+        s.register_sweeps = (k == 0) ? 1 : SETTINGS_MAX_SWEEPS;
+        s.register_samples = 1;
+        CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+        sim.noise_v = 0.01;
+        CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+        run();
+        CHECK_EQ(points, 401U * s.register_sweeps);
+        for (int i = 0; i < 401; i++) {
+            const double error =
+                reader.measured.response_cdb[i] / 100.0 - sim_path_db(&sim, 4.0 + 0.01 * i);
+            noise[k] += error * error;
+        }
+        noise[k] = sqrt(noise[k] / 401.0);
+    }
+    printf("error with 1 sweep %.3f dB, with 10 sweeps %.3f dB\n", noise[0], noise[1]);
+    CHECK(noise[1] < noise[0] / 2.0);
+
+    turn_on();
+    reader.on_point = break_sweeps;
+    bad_hz = 5000000000ULL;
+    bad_sweeps = 1; /* two good readings in three */
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(profile_valid_points(&reader.measured), 401);
+    CHECK_EQ(reader.valid[100], 2);
+    CHECK_NEAR(reader.measured.response_cdb[100] / 100.0, sim_path_db(&sim, 5.0), 0.35);
+    bad_sweeps = 2;
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(profile_valid_points(&reader.measured), 400);
+    CHECK_EQ(reader.measured.response_cdb[100], PROFILE_NO_DATA);
+
+    /* STOP in the second sweep saves nothing. */
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    while (reader.sweep_number < 2U) {
+        reader_poll(&reader);
+    }
+    reader_stop(&reader);
+    CHECK_EQ(reader.result, RESULT_STOPPED);
+    CHECK_EQ(reader.saved_slot, -1);
+    CHECK(!store_used(&store, 2));
+}
+
+/* Without AGC the attenuators stay where the user put them. */
+static unsigned moved;
+
+static void watch_fixed(void *user, uint32_t index, const sweep_point_t *p)
+{
+    (void)user;
+    (void)index;
+    const double f = (double)p->freq_hz / 1e9;
+    if (sim.tx_lines != att_code_to_lines(14) || sim.rx_lines != att_code_to_lines(5) ||
+        p->tx_code != 14U || p->rx_code != 5U || p->flags != POINT_VALID ||
+        fabs((double)p->tx_dbm - sim_tx_dbm(&sim)) > 0.25 ||
+        fabs((double)p->response_db - sim_path_db(&sim, f)) > 0.35) {
+        moved++;
+    }
+}
+
+static void test_without_agc(void)
+{
+    turn_on();
+    register_tag();
+    settings_t s = reader.settings;
+    s.tx_agc = false;
+    s.tx_att_db = 7.0f;
+    s.rx_agc = false;
+    s.rx_att_db = 5.0f;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    reader.on_point = watch_fixed;
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(moved, 0);
+    CHECK_EQ(reader.result, RESULT_PASS); /* the response does not depend on the level */
+    check_silent();
+
+    /* A profile made without the AGC is verified with it. */
+    CHECK_EQ(reader_register(&reader, "Tag"), SIRFA_OK);
+    run();
+    CHECK_EQ(store_load(&store, (uint32_t)reader.saved_slot, &stored), SIRFA_OK);
+    CHECK_EQ(stored.tx_target_cdbm, PROFILE_NO_DATA);
+    CHECK_EQ(reader_apply_settings(&reader, &(settings_t){0}), SIRFA_ERR_ARG);
+    s = settings_default();
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    reader.on_point = watch;
+    wrong_points = 0;
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(wrong_points, 0);
+    CHECK_EQ(reader.result, RESULT_PASS);
+
+    /* Too much fixed attenuation: the detector is out of its range. */
+    s.rx_agc = false;
+    s.rx_att_db = 63.0f;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.result, RESULT_NO_DATA);
+    CHECK_EQ(sim.violations, 0);
+}
+
+static void add_profile(const char *name, uint32_t tag)
+{
+    sim.tag = sim_make_tag(tag);
+    CHECK_EQ(reader_register(&reader, name), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.result, RESULT_DONE);
+}
+
+static reader_result_t identify(uint32_t tag)
+{
+    sim.tag = sim_make_tag(tag);
+    CHECK_EQ(reader_identify(&reader), SIRFA_OK);
+    run();
+    CHECK_EQ(reader.task, TASK_NONE);
+    CHECK_EQ(reader.chain.state, RF_READY);
+    check_silent();
+    return reader.result;
+}
+
+static void test_identify(void)
+{
+    turn_on();
+    CHECK_EQ(identify(1), RESULT_NO_PROFILES);
+    CHECK_EQ(reader.best_slot, -1);
+
+    for (uint32_t tag = 1; tag <= 6U; tag++) {
+        add_profile("Tag", tag);
+    }
+    for (uint32_t tag = 1; tag <= 6U; tag++) {
+        CHECK_EQ(identify(tag), RESULT_PASS);
+        CHECK_EQ(reader.best_slot, tag - 1U);
+        CHECK_EQ(reader.profiles, 6);
+        CHECK(reader.second_slot >= 0 && reader.second_slot != reader.best_slot);
+        CHECK(reader.score > 0.99f && reader.second_score < reader.score);
+    }
+    CHECK_EQ(identify(7), RESULT_FAIL); /* not in the memory */
+
+    /* Damaged profiles and those with another range are left out. */
+    memory.sector[2][200] ^= 1U;
+    settings_t s = reader.settings;
+    s.register_range.step_hz = 20000000U;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    add_profile("Other step", 7);
+    CHECK_EQ(identify(7), RESULT_PASS);
+    CHECK_EQ(reader.best_slot, 6);
+    CHECK_EQ(reader.second_slot, -1);
+    CHECK_EQ(reader.profiles, 1);
+    CHECK_EQ(reader.skipped, 6);
+    s = settings_default();
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    CHECK_EQ(identify(3), RESULT_FAIL);
+    CHECK_EQ(reader.profiles, 5);
+    CHECK_EQ(reader.skipped, 2);
+
+    /* The same tag registered twice. */
+    add_profile("Copy", 1);
+    CHECK_EQ(identify(1), RESULT_AMBIGUOUS);
+    CHECK_EQ(reader.best_slot + reader.second_slot, 0 + 7);
+    s.identify_margin = 0.0f;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    CHECK_EQ(identify(1), RESULT_PASS);
+
+    /* STOP, a fault and RF OFF while comparing: the output is already silent. */
+    for (int k = 0; k < 3; k++) {
+        CHECK_EQ(reader_identify(&reader), SIRFA_OK);
+        while (!reader.comparing) {
+            CHECK(reader_poll(&reader));
+        }
+        CHECK_EQ(reader.chain.state, RF_READY);
+        check_silent();
+        CHECK_EQ(reader_register(&reader, "x"), SIRFA_ERR_STATE);
+        if (k == 0) {
+            reader_stop(&reader);
+            CHECK_EQ(reader.result, RESULT_STOPPED);
+            CHECK_EQ(reader.chain.state, RF_READY);
+        } else if (k == 1) {
+            reader_rf_off(&reader);
+            CHECK_EQ(reader.result, RESULT_STOPPED);
+            CHECK_EQ(reader_rf_on(&reader), SIRFA_OK);
+            while (reader.chain.state == RF_POWERING) {
+                reader_poll(&reader);
+            }
+        } else {
+            sim.supply = false;
+            run();
+            CHECK_EQ(reader.result, RESULT_PASS); /* the measurement was complete */
+            CHECK_EQ(reader.chain.state, RF_FAULT);
+        }
+    }
+    CHECK_EQ(sim.violations, 0);
+}
+
 int main(void)
 {
+    test_identify();
+    test_without_agc();
+    test_memory();
+    test_average();
     test_register_and_verify();
     test_missing_points();
     test_bad_levels();
@@ -288,5 +540,6 @@ int main(void)
     if (sim.violations != 0U) {
         printf("last violation: %s\n", sim.violation);
     }
+    sim_store_free(&memory);
     return CHECK_RESULT();
 }

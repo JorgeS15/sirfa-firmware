@@ -14,11 +14,28 @@
       "inherits": "pc",
       "binaryDir": "${sourceDir}/build/pc-sanitize",
       "cacheVariables": { "SIRFA_SANITIZE": "ON" }
+    },
+    {
+      "name": "board",
+      "displayName": "Board: firmware for the STM32H7B3",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/board",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "board-debug",
+      "displayName": "Board: firmware to step through with a debugger",
+      "inherits": "board",
+      "binaryDir": "${sourceDir}/build/board-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     }
   ],
   "buildPresets": [
     { "name": "pc", "configurePreset": "pc" },
-    { "name": "pc-sanitize", "configurePreset": "pc-sanitize" }
+    { "name": "pc-sanitize", "configurePreset": "pc-sanitize" },
+    { "name": "board", "configurePreset": "board" },
+    { "name": "board-debug", "configurePreset": "board-debug" }
   ],
   "testPresets": [
     { "name": "pc", "configurePreset": "pc", "output": { "outputOnFailure": true } },

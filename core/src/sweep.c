@@ -58,6 +58,16 @@ uint32_t sweep_point_count(sirfa_output_t output, const sirfa_range_t *range)
     return (count <= SIRFA_MAX_POINTS) ? (uint32_t)count : 0U;
 }
 
+uint64_t sweep_time_us(const sirfa_hal_t *hal, const sweep_config_t *cfg, uint32_t sweeps)
+{
+    /* The outputs without detector wait the dwell time instead of reading. */
+    const uint64_t rest_us = (cfg->output == SIRFA_OUT_TX)
+                                 ? (uint64_t)cfg->samples * hal->sample_ns / 1000U
+                                 : cfg->dwell_us;
+    return (uint64_t)sweeps * sweep_point_count(cfg->output, &cfg->range) *
+           (SWEEP_POINT_US + rest_us);
+}
+
 void sweep_init(sweep_t *s, const sirfa_hal_t *hal)
 {
     *s = (sweep_t){.hal = hal, .status = SWEEP_IDLE};
@@ -80,8 +90,8 @@ sirfa_status_t sweep_start(sweep_t *s, const sweep_config_t *cfg, sweep_point_fn
     s->index = 0;
     s->count = count;
     s->attempts = 0;
-    s->tx_code = ATT_CODE_MAX;
-    s->rx_code = ATT_CODE_MAX;
+    s->tx_code = cfg->tx_agc ? ATT_CODE_MAX : cfg->tx_code;
+    s->rx_code = cfg->rx_agc ? ATT_CODE_MAX : cfg->rx_code;
     s->status = SWEEP_RUNNING;
     s->output_on = false;
     enter(s, PHASE_TUNE);
@@ -195,7 +205,8 @@ static void measure(sweep_t *s)
 
     const float tx_dbm = ad8318_power_dbm(&law, v.txc_v) + COUPLING_DB;
     const float tx_error = tx_dbm - s->cfg.tx_target_dbm;
-    const bool tx_ok = fabsf(tx_error) <= TX_STEP_DB / 2.0f + WINDOW_MARGIN_DB;
+    const bool tx_ok =
+        !s->cfg.tx_agc || fabsf(tx_error) <= TX_STEP_DB / 2.0f + WINDOW_MARGIN_DB;
     if (!tx_ok && s->tx_tries < MAX_CORRECTIONS) {
         const uint8_t code = att_adjust(s->tx_code, tx_error, TX_STEP_DB);
         if (code != s->tx_code) {
@@ -209,6 +220,7 @@ static void measure(sweep_t *s)
 
     const float det_dbm = ad8318_power_dbm(&law, v.rx_v);
     const bool rx_ok =
+        !s->cfg.rx_agc ||
         fabsf(det_dbm - s->cfg.rx_target_dbm) <= RX_STEP_DB / 2.0f + WINDOW_MARGIN_DB;
     if (!rx_ok && s->rx_tries < MAX_CORRECTIONS) {
         const uint8_t code = correct_rx(s, &law, det_dbm);

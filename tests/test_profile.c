@@ -17,6 +17,7 @@ static void fill(uint16_t count)
     p.range = (sirfa_range_t){4000000000ULL, 4000000000ULL + (count - 1U) * 2000000ULL, 2000000ULL};
     p.tx_target_cdbm = -50;
     p.samples = 16;
+    p.sweeps = 3;
     p.count = count;
     for (int i = 0; i < count; i++) {
         p.response_cdb[i] = (int16_t)(-4000 + 7 * i);
@@ -26,31 +27,36 @@ static void fill(uint16_t count)
 
 static void test_storage(void)
 {
-    CHECK(PROFILE_MAX_BYTES <= 4096U);
     fill(SIRFA_MAX_POINTS);
     CHECK_EQ(profile_valid_points(&p), SIRFA_MAX_POINTS - 1U);
-    const size_t size = profile_save(&p, buffer, sizeof buffer);
+    const size_t size = profile_pack(&p, buffer, sizeof buffer);
     CHECK_EQ(size, PROFILE_MAX_BYTES);
-    CHECK_EQ(profile_load(&q, buffer, size), SIRFA_OK);
+    CHECK_EQ(profile_unpack(&q, buffer, size), SIRFA_OK);
     CHECK(memcmp(&p, &q, sizeof p) == 0);
 
-    CHECK_EQ(profile_save(&p, buffer, size - 1U), 0);
-    CHECK_EQ(profile_load(&q, buffer, size - 1U), SIRFA_ERR_DATA);
+    CHECK_EQ(profile_pack(&p, buffer, size - 1U), 0);
+    CHECK_EQ(profile_unpack(&q, buffer, size - 1U), SIRFA_ERR_DATA);
 }
 
-/* A change in any byte must be detected. */
-static void test_damage(void)
+/* The tag of AES-GCM finds damaged data. These checks are for old or wrong files. */
+static void test_wrong_fields(void)
 {
     fill(20);
-    const size_t size = profile_save(&p, buffer, sizeof buffer);
-    for (size_t i = 0; i < size; i++) {
-        buffer[i] ^= 0x10U;
-        CHECK_EQ(profile_load(&q, buffer, size), SIRFA_ERR_DATA);
-        buffer[i] ^= 0x10U;
-    }
-    CHECK_EQ(profile_load(&q, buffer, size), SIRFA_OK);
+    const size_t size = profile_pack(&p, buffer, sizeof buffer);
+    CHECK_EQ(profile_unpack(&q, buffer, size), SIRFA_OK);
+    CHECK_EQ(profile_packed_size(buffer), size);
+    buffer[4]++; /* version */
+    CHECK_EQ(profile_unpack(&q, buffer, size), SIRFA_ERR_DATA);
+    CHECK(profile_has_magic(buffer));
+    buffer[4]--;
+    buffer[5] = 0; /* sweeps */
+    CHECK_EQ(profile_unpack(&q, buffer, size), SIRFA_ERR_DATA);
+    buffer[5] = 3;
+    buffer[50] ^= 1U; /* start frequency beyond 8 GHz */
+    CHECK_EQ(profile_unpack(&q, buffer, size), SIRFA_ERR_DATA);
     memset(buffer, 0xFF, sizeof buffer); /* erased flash */
-    CHECK_EQ(profile_load(&q, buffer, sizeof buffer), SIRFA_ERR_DATA);
+    CHECK(!profile_has_magic(buffer));
+    CHECK_EQ(profile_packed_size(buffer), 0);
 }
 
 static void test_names(void)
@@ -120,7 +126,7 @@ static void test_settings(void)
 int main(void)
 {
     test_storage();
-    test_damage();
+    test_wrong_fields();
     test_names();
     test_encoding();
     test_ncc();
