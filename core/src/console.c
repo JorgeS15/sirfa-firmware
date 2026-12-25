@@ -9,6 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The Arm toolchain of Ubuntu 24.04 leaves this one out of <inttypes.h>. */
+#ifndef PRIu64
+#define PRIu64 "llu"
+#endif
+
 static const char *const output_names[SIRFA_OUT_COUNT] = {"TX", "RF8", "RF16", "RF32"};
 static const char *const rf_names[] = {"off", "powering", "ready", "emitting", "fault"};
 static const char *const fault_names[] = {"none", "supply", "rail", "lock"};
