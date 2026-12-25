@@ -1,0 +1,237 @@
+#include "sirfa/reader.h"
+
+#include <string.h>
+
+/* Register and Verify need at least this share of usable points. */
+#define MIN_USABLE_PERCENT 90U
+
+static bool enough_points(size_t usable, size_t count)
+{
+    return usable >= 2U && usable * 100U >= count * MIN_USABLE_PERCENT;
+}
+
+static void handle_point(void *user, uint32_t index, const sweep_point_t *point)
+{
+    reader_t *r = user;
+    r->last_point = *point;
+    r->points_done = index + 1U;
+    if (r->task == TASK_REGISTER || r->task == TASK_VERIFY) {
+        r->measured.response_cdb[index] =
+            sweep_point_usable(point) ? profile_encode_db(point->response_db) : PROFILE_NO_DATA;
+    }
+    if (r->on_point != NULL) {
+        r->on_point(r->on_point_user, index, point);
+    }
+}
+
+void reader_init(reader_t *r, const sirfa_hal_t *hal, const settings_t *settings,
+                 const uint8_t id[PROFILE_READER_SIZE])
+{
+    memset(r, 0, sizeof *r);
+    r->settings = settings_valid(settings) ? *settings : settings_default();
+    memcpy(r->id, id, PROFILE_READER_SIZE);
+    rf_chain_init(&r->chain, hal, r->settings.rf_idle_minutes * 60000U);
+    sweep_init(&r->sweep, hal);
+}
+
+sirfa_status_t reader_apply_settings(reader_t *r, const settings_t *settings)
+{
+    if (r->task != TASK_NONE) {
+        return SIRFA_ERR_STATE;
+    }
+    if (!settings_valid(settings)) {
+        return SIRFA_ERR_ARG;
+    }
+    r->settings = *settings;
+    r->chain.idle_limit_ms = settings->rf_idle_minutes * 60000U;
+    return SIRFA_OK;
+}
+
+static void finish(reader_t *r, reader_result_t result)
+{
+    r->task = TASK_NONE;
+    r->result = result;
+    rf_chain_end(&r->chain);
+}
+
+sirfa_status_t reader_rf_on(reader_t *r)
+{
+    return rf_chain_on(&r->chain);
+}
+
+void reader_rf_off(reader_t *r)
+{
+    reader_stop(r);
+    rf_chain_off(&r->chain);
+}
+
+void reader_stop(reader_t *r)
+{
+    if (r->task != TASK_NONE) {
+        sweep_stop(&r->sweep);
+        finish(r, RESULT_STOPPED);
+    }
+}
+
+static sirfa_status_t start(reader_t *r, reader_task_t task, const sweep_config_t *cfg)
+{
+    if (sweep_point_count(cfg->output, &cfg->range) == 0U) {
+        return SIRFA_ERR_ARG;
+    }
+    if (r->task != TASK_NONE) {
+        return SIRFA_ERR_STATE;
+    }
+    sirfa_status_t status = rf_chain_begin(&r->chain);
+    if (status != SIRFA_OK) {
+        return status;
+    }
+    status = sweep_start(&r->sweep, cfg, handle_point, r);
+    if (status != SIRFA_OK) {
+        rf_chain_end(&r->chain);
+        return status;
+    }
+    r->task = task;
+    r->result = RESULT_NONE;
+    r->points_done = 0;
+    r->last_point = (sweep_point_t){0};
+    return SIRFA_OK;
+}
+
+static sweep_config_t base_config(const reader_t *r)
+{
+    return (sweep_config_t){
+        .output = SIRFA_OUT_TX,
+        .range = r->settings.register_range,
+        .tx_target_dbm = r->settings.tx_target_dbm,
+        .rx_target_dbm = r->settings.rx_target_dbm,
+        .samples = r->settings.register_samples,
+    };
+}
+
+static void prepare_measured(reader_t *r, const sweep_config_t *cfg, const char *name)
+{
+    profile_t *m = &r->measured;
+    memset(m, 0, sizeof *m);
+    strncpy(m->name, name, PROFILE_NAME_SIZE - 1U);
+    memcpy(m->reader, r->id, PROFILE_READER_SIZE);
+    m->range = cfg->range;
+    m->count = (uint16_t)r->sweep.count;
+    /* The last point, which may be below the stop frequency. */
+    m->range.stop_hz = m->range.start_hz + (m->count - 1U) * m->range.step_hz;
+    m->tx_target_cdbm = profile_encode_db(cfg->tx_target_dbm);
+    m->samples = cfg->samples;
+    for (size_t i = 0; i < m->count; i++) {
+        m->response_cdb[i] = PROFILE_NO_DATA;
+    }
+}
+
+sirfa_status_t reader_register(reader_t *r, const char *name)
+{
+    if (!profile_name_ok(name)) {
+        return SIRFA_ERR_ARG;
+    }
+    const sweep_config_t cfg = base_config(r);
+    const sirfa_status_t status = start(r, TASK_REGISTER, &cfg);
+    if (status == SIRFA_OK) {
+        prepare_measured(r, &cfg, name);
+    }
+    return status;
+}
+
+sirfa_status_t reader_verify(reader_t *r, const profile_t *profile)
+{
+    if (profile == &r->measured ||
+        sweep_point_count(SIRFA_OUT_TX, &profile->range) != profile->count) {
+        return SIRFA_ERR_ARG;
+    }
+    sweep_config_t cfg = base_config(r);
+    cfg.range = profile->range;
+    cfg.tx_target_dbm = (float)profile->tx_target_cdbm / 100.0f;
+    cfg.samples = r->settings.verify_samples;
+    const sirfa_status_t status = start(r, TASK_VERIFY, &cfg);
+    if (status == SIRFA_OK) {
+        prepare_measured(r, &cfg, profile->name);
+        r->profile = profile;
+        r->score = 0.0f;
+        r->compared = 0;
+    }
+    return status;
+}
+
+sirfa_status_t reader_tone(reader_t *r, sirfa_output_t output, uint64_t freq_hz)
+{
+    sweep_config_t cfg = base_config(r);
+    cfg.output = output;
+    cfg.range = (sirfa_range_t){freq_hz, freq_hz, adf4371_output_range(output).step_hz};
+    cfg.hold = true;
+    return start(r, TASK_TONE, &cfg);
+}
+
+sirfa_status_t reader_sweep(reader_t *r, sirfa_output_t output, const sirfa_range_t *range,
+                            uint32_t dwell_us)
+{
+    sweep_config_t cfg = base_config(r);
+    cfg.output = output;
+    cfg.range = *range;
+    cfg.dwell_us = dwell_us;
+    return start(r, TASK_SWEEP, &cfg);
+}
+
+static bool tone_ok(const reader_t *r)
+{
+    const sirfa_hal_t *hal = r->sweep.hal;
+    return (r->last_point.flags & POINT_VALID) != 0U && hal->synth_locked(hal->ctx);
+}
+
+static void sweep_finished(reader_t *r)
+{
+    switch (r->task) {
+    case TASK_REGISTER:
+        finish(r, enough_points(profile_valid_points(&r->measured), r->measured.count)
+                      ? RESULT_DONE
+                      : RESULT_NO_DATA);
+        break;
+    case TASK_VERIFY:
+        r->score = ncc(r->profile->response_cdb, r->measured.response_cdb, r->measured.count,
+                       &r->compared);
+        if (!enough_points(r->compared, r->measured.count)) {
+            finish(r, RESULT_NO_DATA);
+        } else {
+            finish(r, r->score >= r->settings.verify_threshold ? RESULT_PASS : RESULT_FAIL);
+        }
+        break;
+    case TASK_TONE:
+        /* The tone stays on until STOP, while the synthesizer is locked. */
+        if (!tone_ok(r)) {
+            sweep_stop(&r->sweep);
+            finish(r, RESULT_LOCK_LOST);
+        }
+        break;
+    default:
+        finish(r, RESULT_DONE);
+        break;
+    }
+}
+
+bool reader_poll(reader_t *r)
+{
+    const rf_state_t state = rf_chain_poll(&r->chain);
+    if (r->task == TASK_NONE) {
+        return false;
+    }
+    if (state != RF_EMITTING) {
+        /* The chain has already cut the supplies. */
+        r->sweep.status = SWEEP_IDLE;
+        finish(r, RESULT_RF_FAULT);
+        return false;
+    }
+    if (sweep_poll(&r->sweep) == SWEEP_DONE) {
+        sweep_finished(r);
+    }
+    return r->task != TASK_NONE;
+}
+
+bool reader_profile_is_foreign(const reader_t *r, const profile_t *profile)
+{
+    return memcmp(r->id, profile->reader, PROFILE_READER_SIZE) != 0;
+}
