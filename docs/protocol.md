@@ -17,7 +17,7 @@ Programs must ignore events they do not know and extra fields at the end of a li
 | `RF CONFIRM` | Clears a fault. The RF chain stays off |
 | `STOP` | Stops the measurement or the list that is being sent |
 | `REGISTER <name>` | Measures a tag, in `register_sweeps` sweeps, and saves the mean. The name has 1 to 23 characters and can have spaces |
-| `VERIFY <slot>` | Measures a tag and compares it with a profile |
+| `VERIFY <slot>` | Measures a tag, in `verify_sweeps` sweeps, and compares the mean with a profile |
 | `TONE <output> <hz>` | One frequency, until `STOP` |
 | `SWEEP <output> <start_hz> <stop_hz> <step_hz> <dwell_us>` | Linear sweep, not saved. The dwell time only counts on RF8, RF16 and RF32 |
 | `PROFILES` | `OK slots=<slots>`, one `*PROFILE` or `*DAMAGED` for each used slot, and `*END` |
@@ -71,7 +71,7 @@ If the PC does not read fast enough, `*POINT` events are lost and the index skip
 | Task | `none`, `register`, `verify`, `tone`, `sweep` |
 | Result | `none`, `done`, `pass`, `fail`, `no_data`, `stopped`, `rf_fault`, `lock_lost`, `not_saved` |
 
-`no_data` means that fewer than 90 % of the points could be used. `not_saved` means that the memory is full or failed.
+`no_data` means that fewer than `min_usable_pct` of the points could be used. `not_saved` means that the memory is full or failed.
 
 The flags of a point are the sum of:
 
@@ -85,7 +85,7 @@ The flags of a point are the sum of:
 
 ## Settings
 
-`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`
+`start_hz`, `stop_hz`, `step_hz`, `register_samples`, `register_sweeps` (1 to 10), `verify_threshold`, `verify_samples`, `verify_sweeps` (1 to 10), `min_usable_pct` (50 to 100), `tx_target_dbm`, `rx_target_dbm`, `rf_idle_minutes`, `brightness_pct`
 
 They go back to their defaults when the reader restarts, until the firmware saves them in the flash.
 
@@ -93,7 +93,7 @@ They go back to their defaults when the reader restarts, until the firmware save
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.3.0 reader=000000000000000000000000 simulated=1
+< OK protocol=1 firmware=0.4.0 reader=000000000000000000000000 simulated=1
 < *RF off none none
 > RF ON
 < OK

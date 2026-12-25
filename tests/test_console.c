@@ -142,6 +142,7 @@ static void test_settings(void)
     start();
     CHECK(answers("GET", "OK start_hz=4000000000 stop_hz=8000000000 step_hz=10000000 "
                          "register_samples=16 register_sweeps=3 verify_threshold=0.9500 verify_samples=16 "
+                         "verify_sweeps=1 min_usable_pct=90 "
                          "tx_target_dbm=13.00 rx_target_dbm=-50.00 rf_idle_minutes=5 "
                          "brightness_pct=80\n"));
     CHECK(answers("SET verify_threshold 0.9 start_hz 5000000000 stop_hz 6000000000", "OK\n"));
@@ -152,6 +153,8 @@ static void test_settings(void)
     CHECK(answers("SET verify_samples 65537", "ERR arg\n"));
     CHECK(answers("SET brightness_pct 300", "ERR arg\n"));
     CHECK(answers("SET verify_threshold nan", "ERR arg\n"));
+    CHECK(answers("SET verify_sweeps 257", "ERR arg\n"));
+    CHECK(answers("SET min_usable_pct 101", "ERR arg\n"));
     CHECK(answers("SET colour 1", "ERR arg\n"));
     /* A wrong pair leaves the others unchanged too. */
     CHECK(answers("SET verify_samples 8 step_hz 1", "ERR arg\n"));

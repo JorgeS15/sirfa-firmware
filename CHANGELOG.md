@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0] - 2026-12-25
+
+### Added
+- Settings for the number of sweeps of Verify (`verify_sweeps`) and for the smallest share of usable points (`min_usable_pct`).
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

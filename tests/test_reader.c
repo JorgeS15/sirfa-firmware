@@ -142,6 +142,18 @@ static void test_missing_points(void)
     CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
     run();
     CHECK_EQ(reader.result, RESULT_NO_DATA);
+
+    /* The share of points is a setting, and so are the sweeps of Verify. */
+    settings_t s = reader.settings;
+    s.min_usable_pct = 70;
+    s.verify_sweeps = 2;
+    CHECK_EQ(reader_apply_settings(&reader, &s), SIRFA_OK);
+    points = 0;
+    CHECK_EQ(reader_verify(&reader, &stored), SIRFA_OK);
+    run();
+    CHECK_EQ(points, 2 * 401);
+    CHECK_EQ(reader.compared, 300);
+    CHECK_EQ(reader.result, RESULT_PASS);
     CHECK_EQ(sim.violations, 0);
 }
 

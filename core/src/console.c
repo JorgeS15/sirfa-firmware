@@ -144,10 +144,11 @@ static void reply_settings(console_t *c)
     const settings_t *s = &c->reader->settings;
     reply(c,
           "OK start_hz=%" PRIu64 " stop_hz=%" PRIu64 " step_hz=%" PRIu64
-          " register_samples=%u register_sweeps=%u verify_threshold=%.4f verify_samples=%u tx_target_dbm=%.2f"
+          " register_samples=%u register_sweeps=%u verify_threshold=%.4f verify_samples=%u verify_sweeps=%u min_usable_pct=%u tx_target_dbm=%.2f"
           " rx_target_dbm=%.2f rf_idle_minutes=%u brightness_pct=%u",
           s->register_range.start_hz, s->register_range.stop_hz, s->register_range.step_hz,
           s->register_samples, s->register_sweeps, (double)s->verify_threshold, s->verify_samples,
+          s->verify_sweeps, s->min_usable_pct,
           (double)s->tx_target_dbm, (double)s->rx_target_dbm, s->rf_idle_minutes,
           s->brightness_pct);
 }
@@ -187,6 +188,7 @@ static void command_set(console_t *c, char *rest)
         }
         /* The narrow fields must not wrap around into a valid value. */
         const uint16_t narrow = (number > UINT16_MAX) ? UINT16_MAX : (uint16_t)number;
+        const uint8_t byte = (number > UINT8_MAX) ? UINT8_MAX : (uint8_t)number;
         if (strcmp(key, "start_hz") == 0) {
             s.register_range.start_hz = number;
         } else if (strcmp(key, "stop_hz") == 0) {
@@ -196,13 +198,17 @@ static void command_set(console_t *c, char *rest)
         } else if (strcmp(key, "register_samples") == 0) {
             s.register_samples = narrow;
         } else if (strcmp(key, "register_sweeps") == 0) {
-            s.register_sweeps = (narrow > UINT8_MAX) ? UINT8_MAX : (uint8_t)narrow;
+            s.register_sweeps = byte;
+        } else if (strcmp(key, "verify_sweeps") == 0) {
+            s.verify_sweeps = byte;
+        } else if (strcmp(key, "min_usable_pct") == 0) {
+            s.min_usable_pct = byte;
         } else if (strcmp(key, "verify_samples") == 0) {
             s.verify_samples = narrow;
         } else if (strcmp(key, "rf_idle_minutes") == 0) {
             s.rf_idle_minutes = narrow;
         } else if (strcmp(key, "brightness_pct") == 0) {
-            s.brightness_pct = (narrow > UINT8_MAX) ? UINT8_MAX : (uint8_t)narrow;
+            s.brightness_pct = byte;
         } else {
             reply(c, "ERR arg");
             return;

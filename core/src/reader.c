@@ -2,12 +2,10 @@
 
 #include <string.h>
 
-/* Register and Verify need at least this share of usable points. */
-#define MIN_USABLE_PERCENT 90U
-
-static bool enough_points(size_t usable, size_t count)
+static bool enough_points(const reader_t *r, size_t usable)
 {
-    return usable >= 2U && usable * 100U >= count * MIN_USABLE_PERCENT;
+    return usable >= 2U &&
+           usable * 100U >= (size_t)r->measured.count * r->settings.min_usable_pct;
 }
 
 static void handle_point(void *user, uint32_t index, const sweep_point_t *point)
@@ -17,9 +15,7 @@ static void handle_point(void *user, uint32_t index, const sweep_point_t *point)
     r->points_done = index + 1U;
     const int16_t cdb =
         sweep_point_usable(point) ? profile_encode_db(point->response_db) : PROFILE_NO_DATA;
-    if (r->task == TASK_VERIFY) {
-        r->measured.response_cdb[index] = cdb;
-    } else if (r->task == TASK_REGISTER && cdb != PROFILE_NO_DATA) {
+    if ((r->task == TASK_REGISTER || r->task == TASK_VERIFY) && cdb != PROFILE_NO_DATA) {
         r->sum_cdb[index] += cdb;
         r->valid[index]++;
     }
@@ -121,6 +117,8 @@ static void prepare_measured(reader_t *r, const sweep_config_t *cfg, const char 
 {
     profile_t *m = &r->measured;
     memset(m, 0, sizeof *m);
+    memset(r->sum_cdb, 0, sizeof r->sum_cdb);
+    memset(r->valid, 0, sizeof r->valid);
     strncpy(m->name, name, PROFILE_NAME_SIZE - 1U);
     memcpy(m->reader, r->id, PROFILE_READER_SIZE);
     m->range = cfg->range;
@@ -144,8 +142,6 @@ sirfa_status_t reader_register(reader_t *r, const char *name)
     const sirfa_status_t status = start(r, TASK_REGISTER, &cfg);
     if (status == SIRFA_OK) {
         r->sweeps = r->settings.register_sweeps;
-        memset(r->sum_cdb, 0, sizeof r->sum_cdb);
-        memset(r->valid, 0, sizeof r->valid);
         prepare_measured(r, &cfg, name);
     }
     return status;
@@ -163,6 +159,7 @@ sirfa_status_t reader_verify(reader_t *r, const profile_t *profile)
     cfg.samples = r->settings.verify_samples;
     const sirfa_status_t status = start(r, TASK_VERIFY, &cfg);
     if (status == SIRFA_OK) {
+        r->sweeps = r->settings.verify_sweeps;
         prepare_measured(r, &cfg, profile->name);
         r->profile = profile;
         r->score = 0.0f;
@@ -208,7 +205,7 @@ static void average_sweeps(reader_t *r)
     }
 }
 
-/* Starts the next sweep of Register, if there is one. */
+/* Starts the next sweep of Register or Verify, if there is one. */
 static bool next_sweep(reader_t *r)
 {
     if (r->sweep_number >= r->sweeps) {
@@ -231,7 +228,7 @@ static void sweep_finished(reader_t *r)
             break;
         }
         average_sweeps(r);
-        if (!enough_points(profile_valid_points(&r->measured), r->measured.count)) {
+        if (!enough_points(r, profile_valid_points(&r->measured))) {
             finish(r, RESULT_NO_DATA);
         } else {
             r->saved_slot = store_save(r->store, &r->measured);
@@ -239,9 +236,13 @@ static void sweep_finished(reader_t *r)
         }
         break;
     case TASK_VERIFY:
+        if (next_sweep(r)) {
+            break;
+        }
+        average_sweeps(r);
         r->score = ncc(r->profile->response_cdb, r->measured.response_cdb, r->measured.count,
                        &r->compared);
-        if (!enough_points(r->compared, r->measured.count)) {
+        if (!enough_points(r, r->compared)) {
             finish(r, RESULT_NO_DATA);
         } else {
             finish(r, r->score >= r->settings.verify_threshold ? RESULT_PASS : RESULT_FAIL);

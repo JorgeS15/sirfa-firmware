@@ -11,6 +11,8 @@ settings_t settings_default(void)
         /* Placeholder: the real value comes from the measurements of the tags. */
         .verify_threshold = 0.95f,
         .verify_samples = 16,
+        .verify_sweeps = 1,
+        .min_usable_pct = 90,
         .tx_target_dbm = 13.0f,
         /* The report uses -54.5 dBm, only 0.5 dB above the range of the AD8318 at
          * 8 GHz (-55 dBm). Weaker signals are read without attenuation. */
@@ -26,6 +28,8 @@ bool settings_valid(const settings_t *s)
            s->register_samples >= 1U && s->register_samples <= 1024U &&
            s->register_sweeps >= 1U && s->register_sweeps <= SETTINGS_MAX_SWEEPS &&
            s->verify_samples >= 1U && s->verify_samples <= 1024U &&
+           s->verify_sweeps >= 1U && s->verify_sweeps <= SETTINGS_MAX_SWEEPS &&
+           s->min_usable_pct >= 50U && s->min_usable_pct <= 100U &&
            s->verify_threshold >= 0.0f && s->verify_threshold <= 1.0f &&
            s->tx_target_dbm >= -20.0f && s->tx_target_dbm <= 13.0f &&
            s->rx_target_dbm >= -55.0f && s->rx_target_dbm <= -5.0f &&

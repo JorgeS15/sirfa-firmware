@@ -15,6 +15,10 @@ typedef struct {
     /* Verify tag */
     float verify_threshold; /* PASS if the NCC is at or above it */
     uint16_t verify_samples;
+    uint8_t verify_sweeps;
+
+    /* Register and Verify need at least this share of usable points. */
+    uint8_t min_usable_pct;
 
     /* Levels */
     float tx_target_dbm; /* at the TX antenna */

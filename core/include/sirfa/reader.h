@@ -37,7 +37,7 @@ typedef struct {
     sweep_point_t last_point;
 
     profile_t measured;       /* Register and Verify */
-    int32_t sum_cdb[SIRFA_MAX_POINTS]; /* Register: sum of the sweeps */
+    int32_t sum_cdb[SIRFA_MAX_POINTS]; /* sum of the sweeps */
     uint8_t valid[SIRFA_MAX_POINTS];   /* and number of readings in it */
     int saved_slot;           /* Register: slot of the new profile, or -1 */
     const profile_t *profile; /* Verify: profile chosen by the user */
