@@ -116,7 +116,7 @@ The reader saves them in the external flash 2 seconds after the last change, whe
 
 ```
 > HELLO
-< OK protocol=1 firmware=0.10.2 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
+< OK protocol=1 firmware=0.10.3 reader=000000000000000000000000 simulated=1 point_us=3275 sample_ns=1000
 < *RF off none none
 > RF ON
 < OK
