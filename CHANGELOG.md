@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.3] - 2026-12-26
+
+### Changed
+- The link to the repository is now one of the tabs of the simulator page, also on small screens.
+
 ## [0.10.2] - 2026-12-25
 
 ### Changed
