@@ -10,7 +10,7 @@
 /* Power-good of a regulator: high while it is off, low until the output is there. */
 #define PG_STALE_US 50U
 #define PG_RISE_US 1500U
-#define VCO_DISCHARGE_US 1000000U /* 5V_VCO without a load, to 2.8 V */
+#define VCO_FALL_US 1000000U /* 5V_VCO without a load, to 2.8 V */
 #define NO_SIGNAL_DBM (-100.0)
 
 static double uniform(uint32_t *state)
@@ -165,7 +165,7 @@ static void hal_rail(void *ctx, sirfa_rail_t rail, bool on)
         check(s, !s->synth_on, "synthesizer supply off with SYN_CE high");
         check(s, s->rail_broken[rail] ||
                      (!s->rail[SIRFA_RAIL_LDO4] &&
-                      (!s->vco_charged || s->time_us - s->vco_off_at >= VCO_DISCHARGE_US)),
+                      (!s->vco_charged || s->time_us - s->vco_off_at >= VCO_FALL_US)),
               "3V3_SYN off with 5V_VCO still charged");
     } else if (rail == SIRFA_RAIL_LDO2) {
         check(s, s->rail_broken[rail] || !s->rail[SIRFA_RAIL_LDO3], "3V3_CTRL off before -2V5");

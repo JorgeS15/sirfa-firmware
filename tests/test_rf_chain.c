@@ -131,8 +131,10 @@ static void test_quick_restart(void)
 {
     sim_init(&sim, &hal);
     CHECK_EQ(power_up(0), RF_READY);
+    CHECK(!rf_chain_is_discharged(&chain));
     const uint32_t off_at = sim.time_us;
     rf_chain_off(&chain);
+    CHECK(!rf_chain_is_discharged(&chain));
     CHECK(!sim.rail[SIRFA_RAIL_LDO4] && sim.rail[SIRFA_RAIL_LDO1] && sim.rail[SIRFA_RAIL_BUCK]);
     CHECK_EQ(rf_chain_on(&chain), SIRFA_OK);
     rf_chain_off(&chain); /* does not start the wait again */
@@ -159,8 +161,9 @@ static void test_failed_rail_is_cut(void)
     sim.rail_broken[SIRFA_RAIL_LDO1] = true;
     CHECK_EQ(rf_chain_poll(&chain), RF_FAULT);
     CHECK(!sim.rail[SIRFA_RAIL_LDO1] && !sim.rail[SIRFA_RAIL_LDO4]);
-    CHECK(sim.rail[SIRFA_RAIL_LDO2]);
+    CHECK(sim.rail[SIRFA_RAIL_LDO2] && !rf_chain_is_discharged(&chain));
     CHECK(all_off());
+    CHECK(rf_chain_is_discharged(&chain)); /* the fault does not keep the reader on */
     CHECK_EQ(sim.violations, 0);
 }
 

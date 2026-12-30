@@ -4,6 +4,11 @@
 
 #include "sirfa/hal.h"
 
+/* VCC_VCO of the ADF4371 may never be more than 2.8 V above its 3.3 V supplies
+ * (datasheet, table 3). Without a load, only 153 kohm discharge the 11 uF of 5V_VCO:
+ * from 5 V to 2.8 V in 0.98 s, plus 20 % for the capacitors. */
+#define VCO_DISCHARGE_US 1200000U
+
 typedef enum {
     RF_OFF,
     RF_POWERING,
@@ -45,6 +50,9 @@ void rf_chain_off(rf_chain_t *c);
 /* Checks the supplies, advances the power sequences and counts the idle time.
  * Call it in every state from the main loop, at least once per second. */
 rf_state_t rf_chain_poll(rf_chain_t *c);
+
+/* True when every supply is off, also the ones that wait for the discharge. */
+bool rf_chain_is_discharged(const rf_chain_t *c);
 
 /* READY to EMITTING and back. */
 sirfa_status_t rf_chain_begin(rf_chain_t *c);

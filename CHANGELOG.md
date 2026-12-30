@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.0] - 2026-12-30
+
+### Added
+- With the ON/OFF switch off, the reader stops, turns the RF chain off in the right order, saves the settings and only then turns itself off (`power_switch.c`). It needs the circuit of PWR_HOLD and PWR_OFF, which comes after rev 0.8 of the motherboard.
+
+### Changed
+- The jack is read from JACK_DET_N, low with the jack, which cannot feed the MCU while it is off.
+- After an error of the CPU, the 3.3 V supplies also wait for the discharge of 5V_VCO.
+
 ## [0.11.0] - 2026-12-30
 
 ### Added

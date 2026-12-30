@@ -1,6 +1,6 @@
 # Program of the board
 
-The folder `board` runs the measurement logic of `core` on the SIRFA_MB board (rev 0.8), with an STM32H7B3ZIT6Q.
+The folder `board` runs the measurement logic of `core` on the SIRFA_MB board, with an STM32H7B3ZIT6Q. It needs three signals that come after rev 0.8 of the board: JACK_DET_N, PWR_HOLD and PWR_OFF ([power.md](power.md#onoff-switch)).
 
 **Nothing here has run on hardware yet.** The code compiles for the MCU and its logic is tested on a PC with the simulated reader. The section [First start](#first-start) says what to check when the board exists.
 
@@ -18,6 +18,7 @@ main.c                        start, watchdog, main loop
    │  ├─ expander.c           PCAL6416A: enables and power-good of the regulators
    │  ├─ synth_bus.c          ADF4371
    │  └─ analog.c             detectors and CC lines, ADC1 and ADC2
+   ├─ power_switch.c           ON/OFF switch
    ├─ storage.c               sirfa/store.h for this board, and the settings
    │  ├─ nor_flash.c          MX25LM51245G
    │  └─ device_key.c         key of the profiles, random numbers
@@ -100,7 +101,8 @@ Use a current-limited supply. Turn the reader on before connecting the programme
 5. The external flash answers: `PROFILES` returns `slots=16000` (0 if the flash or the key failed), and a registered tag is still there after a power cycle.
 6. The detectors give stable readings. Compare them with a known power.
 7. The display shows Home without flicker or shifted lines, and the buttons answer where they are drawn. [screen.md](screen.md) has the values to confirm.
-8. Pull the DC jack during a sweep: the RF chain must turn off.
+8. Turn the switch off with the RF chain on: the display stays on for about 1 second and the reader goes off.
+9. Pull the DC jack during a sweep: the RF chain must turn off.
 
 These values are estimates and need a measurement:
 

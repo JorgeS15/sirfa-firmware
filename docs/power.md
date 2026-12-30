@@ -2,13 +2,13 @@
 
 The RF board is off most of the time, while the MCU of the motherboard stays on. This page lists every signal between the two, what the program does so that no signal feeds a circuit without supply, and what only the hardware can prevent.
 
-The nets come from the schematics SIRFA_MB rev 0.8 and SIRFA_RF rev 0.29, and the limits from the datasheet of each part. **Nothing here has been measured yet.**
+The nets come from the schematics SIRFA_MB rev 0.8 and SIRFA_RF rev 0.29, with the changes to the motherboard described under [ON/OFF switch](#onoff-switch) and [DC jack](#dc-jack), and the limits from the datasheet of each part. **Nothing here has been measured yet.**
 
 ## Domains
 
 | Domain | Regulator | On |
 |---|---|---|
-| +3V3_D: MCU, flash, I/O expander, STSAFE, display | TPS63021 | With the ON/OFF switch |
+| +3V3_D: MCU, flash, I/O expander, STSAFE, display | TPS63021 | With the ON/OFF switch, or while the MCU holds PWR_HOLD high |
 | +3V3_AUX: USB mux, input limit | MCP1703A | With the DC jack or USB, even with the switch off |
 | VBUCK, 3.9 V | TPS63020 | RF chain on |
 | VBOOST, 6.6 V | LTC3122 | RF chain on |
@@ -29,7 +29,8 @@ Pull-down resistors keep every enable line low while the MCU is without supply, 
 | SYN_MUXOUT, DET_x_VOUT, DET_x_TEMP | RF board / MCU | Does not apply: the MCU is on whenever the RF board is | Inputs of the MCU |
 | LDOx_PG, BUCK_PG | Regulators / +3V3_D | 22 V (LT3045), 7 V (TPS63020) | Open-drain, 100 kohm pull-up |
 | BOOST_SYNC | MCU / LTC3122, VSYS | 6 V | The LTC3122 has supply whenever the MCU has |
-| JACK_DET, ILIM_x, USB_CCx | +3V3_AUX or USB / MCU | 4.0 V on FT pins | The levels stay below 3.6 V. See [the hardware](#what-only-the-hardware-can-prevent) |
+| JACK_DET_N, PWR_OFF | MOSFETs / MCU | Does not apply | Pull-ups to +3V3_D: no voltage while the MCU is off |
+| ILIM_x, USB_CCx | +3V3_AUX or USB / MCU | 4.0 V on FT pins | Resistors in series: 5.6 kohm or more |
 
 ## Turning on
 
@@ -62,16 +63,32 @@ The wait is for the ADF4371: VCC_VCO may never be more than 2.8 V above the 3.3 
 | Jack unplugged, or USB source below 3 A | Same order, same confirmation |
 | ADF4371 without lock | Same order, same confirmation |
 | I/O expander does not answer | It counts as power-good lost. The reset of the expander turns the regulators off |
-| Error of the CPU (`fatal.c`) | All the lines to the RF board low, all the regulators off, restart by the watchdog |
+| Error of the CPU (`fatal.c`) | All the lines to the RF board low, VBOOST off, VBUCK off 1.2 s later, restart by the watchdog |
 | Program stopped | The watchdog restarts the MCU after 4 s, and the pull-downs turn VBUCK and VBOOST off |
 
-In the last two cases, and when the ON/OFF switch cuts the supply with the RF chain on, all the supplies fall together and nothing controls the order.
+In the last case all the supplies fall together and nothing controls the order.
+
+## ON/OFF switch
+
+The switch does not cut +3V3_D by itself. Two diodes (BAT54C) join the switch and PWR_HOLD (PC9) at the enable pin of the regulator, and a MOSFET (BSS138) tells the MCU on PWR_OFF (PA10) that the switch is off. The MCU then:
+
+1. stops the measurement and turns the RF chain off in the order above, which takes 1.2 s
+2. saves the settings, if they changed
+3. sets PWR_HOLD low, and +3V3_D goes off
+
+If the program stops, the restart by the watchdog releases PWR_HOLD.
+
+## DC jack
+
+A MOSFET (BSS138) inverts JACK_DET. Its output, JACK_DET_N (PD7), has the pull-up at +3V3_D, so the jack cannot feed the MCU while the reader is off.
+
+JACK_DET also moves the USB data lines from the charger to the MCU, even with the reader off. This stays: the charger would otherwise identify a PC on the USB and could limit the input to 500 mA.
 
 ## What only the hardware can prevent
 
 - **Programmer with the reader off.** SWDIO and SWCLK accept up to 4.0 V without supply, but the datasheet of the MCU requires all its supply pins to be powered. NRST also goes to the external flash, which only accepts its supply + 0.5 V, and pin 1 of J3 is +3V3_D itself. Turn the reader on before connecting the programmer, and disconnect it before turning the reader off.
-- **DC jack with the switch off.** +3V3_AUX is on and JACK_DET puts 3.3 V on PD7 of the MCU without supply. The same signal connects the USB data lines to the MCU. Both stay below the 4.0 V limit of those pins, but the MCU is without supply, as above.
-- **Switch off with the RF chain on.** 3V3_SYN can fall before 5V_VCO and pass the 2.8 V limit of the ADF4371. Turn the RF chain off first.
+- **PC and DC jack connected with the reader off.** The USB data lines reach the MCU without supply. Their level stays below the 4.0 V limit of the pins.
+- **Jack unplugged with the RF chain on.** Without a battery or USB, the energy ends before the 1.2 s. 3V3_SYN can fall before 5V_VCO and pass the 2.8 V limit of the ADF4371. Turn the RF chain off first.
 - **A supply fed from outside.** No line shows the MCU a voltage on a regulator that is off.
 
 ## To measure on the first board

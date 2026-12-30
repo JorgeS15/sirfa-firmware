@@ -64,6 +64,7 @@ add_executable(sirfa-firmware
     src/main.c
     src/measure.c
     src/nor_flash.c
+    src/power_switch.c
     src/reader_hal.c
     src/screen.c
     src/storage.c

@@ -3,6 +3,7 @@
 #include "gpio.h"
 #include "i2c_bus.h"
 #include "measure.h"
+#include "power_switch.h"
 #include "screen.h"
 #include "watchdog.h"
 
@@ -25,6 +26,7 @@ int main(void)
 {
     clock_init();
     gpio_init();
+    power_switch_init();
     turn_supplies_off();
     gpio_output(PIN_SE_RST, false); /* the STSAFE-A110 is not used yet */
     watchdog_init();
