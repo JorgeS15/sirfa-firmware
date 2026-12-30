@@ -1,5 +1,5 @@
-/* Pins of the STM32H7B3ZIT6Q, from the schematic SIRFA_MB rev 0.8. The names are
- * the nets of the schematic. Alternate functions: datasheet DS13139, tables 8 to 14. */
+/* Pins of the STM32H7B3ZIT6Q, from the schematic SIRFA_MB. The names are the
+ * nets of the schematic. JACK_DET_N, PWR_HOLD and PWR_OFF come after rev 0.8. Alternate functions: datasheet DS13139, tables 8 to 14. */
 #ifndef PINS_H
 #define PINS_H
 
@@ -27,7 +27,9 @@
 #define PIN_BUCK_PG GPIOD, GPIO_PIN_15
 #define PIN_BOOST_EN GPIOC, GPIO_PIN_10
 #define PIN_BOOST_SYNC GPIOC, GPIO_PIN_8 /* TIM3_CH3, AF2 */
-#define PIN_JACK_DET GPIOD, GPIO_PIN_7
+#define PIN_JACK_DET_N GPIOD, GPIO_PIN_7 /* low with the jack */
+#define PIN_PWR_HOLD GPIOC, GPIO_PIN_9   /* high keeps +3V3_D on with the switch off */
+#define PIN_PWR_OFF GPIOA, GPIO_PIN_10   /* high with the switch off */
 #define PIN_ILIM_1A5 GPIOG, GPIO_PIN_7
 #define PIN_ILIM_3A GPIOG, GPIO_PIN_8
 #define PIN_CHG_INOK GPIOD, GPIO_PIN_0

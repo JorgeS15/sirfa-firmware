@@ -44,20 +44,20 @@ static source_t read_source(void)
 
 void supply_init(void)
 {
-    gpio_input(PIN_JACK_DET);
+    gpio_input(PIN_JACK_DET_N);
     gpio_input(PIN_CHG_INOK);
     gpio_input(PIN_CHG_STAT);
     usb_source = SOURCE_500MA;
     candidate = SOURCE_500MA;
     set_limit(usb_source);
-    jack = gpio_read(PIN_JACK_DET);
+    jack = !gpio_read(PIN_JACK_DET_N);
     polled_at = clock_us();
 }
 
 void supply_poll(void)
 {
     const uint32_t now = clock_us();
-    const bool jack_now = gpio_read(PIN_JACK_DET);
+    const bool jack_now = !gpio_read(PIN_JACK_DET_N);
     if (jack && !jack_now) {
         jack_lost_at = now;
         changing_over = true;

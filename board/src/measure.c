@@ -4,6 +4,7 @@
 
 #include "clock.h"
 #include "gpio.h"
+#include "power_switch.h"
 #include "reader_hal.h"
 #include "sirfa/console.h"
 #include "storage.h"
@@ -32,6 +33,13 @@ static uint8_t latest[SETTINGS_PACKED_SIZE];
 static uint32_t checked_at;
 static unsigned stable;
 
+static void save_if_changed(const uint8_t now[SETTINGS_PACKED_SIZE])
+{
+    if (memcmp(now, saved, sizeof saved) != 0 && storage_save_settings(&reader.settings)) {
+        memcpy(saved, now, sizeof saved);
+    }
+}
+
 static void autosave(void)
 {
     uint8_t now[SETTINGS_PACKED_SIZE];
@@ -42,12 +50,30 @@ static void autosave(void)
     settings_pack(&reader.settings, 0, now);
     stable = (memcmp(now, latest, sizeof now) == 0) ? stable + 1U : 0U;
     memcpy(latest, now, sizeof latest);
-    if (stable >= AUTOSAVE_CHECKS && reader.task == TASK_NONE &&
-        memcmp(now, saved, sizeof now) != 0) {
-        if (storage_save_settings(&reader.settings)) {
-            memcpy(saved, now, sizeof saved);
-        }
+    if (stable >= AUTOSAVE_CHECKS && reader.task == TASK_NONE) {
+        save_if_changed(now);
         stable = 0; /* after a failure, tries again in 2 s */
+    }
+}
+
+/* ---- ON/OFF switch ---- */
+
+/* With the switch off, the reader stops, the RF chain turns off in its own time and
+ * the settings are saved. Only then does the MCU release its supply. */
+static void poll_switch(void)
+{
+    static bool released;
+    if (!power_switch_is_off()) {
+        released = false;
+        return;
+    }
+    reader_rf_off(&reader);
+    if (!released && rf_chain_is_discharged(&reader.chain)) {
+        uint8_t now[SETTINGS_PACKED_SIZE];
+        settings_pack(&reader.settings, 0, now);
+        save_if_changed(now);
+        released = true;
+        power_switch_release();
     }
 }
 
@@ -76,6 +102,7 @@ static void poll(void)
     while (console_can_receive(&console) && usb_serial_read(&character)) {
         console_receive(&console, character);
     }
+    poll_switch();
     console_poll(&console);
     autosave();
     count++;
