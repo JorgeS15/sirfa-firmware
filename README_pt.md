@@ -32,7 +32,7 @@ Está dividido em quatro repositórios:
 | `tests/` | Testes no PC |
 | `tools/` | `sirfa-sim` e o script que gera os tipos de letra |
 | `cmake/` | Toolchain e transferência das bibliotecas |
-| `docs/` | [Programa da placa](docs/board.md), [ecrã tátil](docs/screen.md), [protocolo série](docs/protocol.md) e [memória cifrada](docs/storage.md) dos perfis das tags, em inglês |
+| `docs/` | [Programa da placa](docs/board.md), [domínios de alimentação](docs/power.md), [ecrã tátil](docs/screen.md), [protocolo série](docs/protocol.md) e [memória cifrada](docs/storage.md) dos perfis das tags, em inglês |
 
 `core/include/sirfa/hal.h` tem tudo o que o `core` precisa do hardware. A placa e o leitor simulado fornecem cada um a sua versão.
 

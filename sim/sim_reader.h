@@ -32,6 +32,10 @@ typedef struct {
 
     /* State of the hardware. */
     bool rail[SIRFA_RAIL_COUNT];
+    bool rail_risen[SIRFA_RAIL_COUNT];
+    uint32_t rail_on_at[SIRFA_RAIL_COUNT];
+    bool vco_charged; /* 5V_VCO has been on */
+    uint32_t vco_off_at;
     bool detectors;
     bool synth_on;
     uint8_t reg[0x80];
