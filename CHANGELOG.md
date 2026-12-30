@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.0] - 2026-12-30
+
+### Added
+- `docs/power.md`: the power domains, the signals between them, the order of the supplies, the faults and what only the hardware can prevent.
+
+### Changed
+- When the RF chain turns off, the 3.3 V supplies wait 1.2 s for the discharge of 5V_VCO, to respect the limits of the ADF4371. A new start waits for the end of the shutdown.
+- A supply that fails goes off at once, before the others.
+- The simulator checks the order of the supplies when they turn off.
+
+### Fixed
+- The power-good line of a supply is ignored for the first 1 ms, because it can still be high from when the regulator was off.
+- An error of the CPU also sets the lines to the synthesizer, attenuators and switches low.
+
 ## [0.10.3] - 2026-12-26
 
 ### Changed

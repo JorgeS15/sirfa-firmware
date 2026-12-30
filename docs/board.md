@@ -76,6 +76,7 @@ The settings are saved 2 seconds after the last change, when no measurement is r
 - At start, the reset of the I/O expander turns every regulator off before anything else.
 - The RF chain only turns on with the DC jack, or with a USB-C source that offers 3 A. It turns off if the jack is unplugged.
 - `core` checks the power-good lines while the chain is on and turns it off if one fails.
+- No line to the RF board is high while its supply is off. [power.md](power.md) has the domains, the order of the supplies and the faults.
 - The watchdog restarts the MCU after 4 seconds if either part of the program stops. `fatal.c` turns the supplies off first when the CPU finds an error.
 
 ## USB
@@ -90,11 +91,11 @@ CMake downloads them at the versions fixed in `board/CMakeLists.txt` and `ui/CMa
 
 ## First start
 
-Use a current-limited supply. In this order:
+Use a current-limited supply. Turn the reader on before connecting the programmer ([why](power.md#what-only-the-hardware-can-prevent)). In this order:
 
 1. The program starts: `SysTick` counts and the clock is right (BOOST_SYNC, PC8, gives 1 MHz).
 2. The PC finds the serial port, and `HELLO` answers.
-3. All the regulators are off, and `RF ON` turns them on one by one. A fault names the one that failed.
+3. All the regulators are off, and `RF ON` turns them on one by one. A fault names the one that failed. Then do the [measurements of the supplies](power.md#to-measure-on-the-first-board).
 4. The ADF4371 locks on a manual tone. Check the frequency and level at the output.
 5. The external flash answers: `PROFILES` returns `slots=16000` (0 if the flash or the key failed), and a registered tag is still there after a power cycle.
 6. The detectors give stable readings. Compare them with a known power.

@@ -7,6 +7,10 @@
 
 #define LOCK_US 3254U
 #define ADC_VREF 2.5
+/* Power-good of a regulator: high while it is off, low until the output is there. */
+#define PG_STALE_US 50U
+#define PG_RISE_US 1500U
+#define VCO_DISCHARGE_US 1000000U /* 5V_VCO without a load, to 2.8 V */
 #define NO_SIGNAL_DBM (-100.0)
 
 static double uniform(uint32_t *state)
@@ -118,6 +122,10 @@ static bool hal_supply(void *ctx)
 static void hal_rail(void *ctx, sirfa_rail_t rail, bool on)
 {
     sim_reader_t *s = ctx;
+    if (on && !s->rail[rail]) {
+        s->rail_on_at[rail] = s->time_us;
+        s->rail_risen[rail] = false;
+    }
     if (on) {
         const bool *r = s->rail;
         switch (rail) {
@@ -139,13 +147,28 @@ static void hal_rail(void *ctx, sirfa_rail_t rail, bool on)
             check(s, s->tx_lines == 0U && s->rx_lines == 0U,
                   "amplifiers on with low attenuation");
             break;
+        case SIRFA_RAIL_LDO4:
+            check(s, r[SIRFA_RAIL_LDO1], "5V_VCO on without 3V3_SYN");
+            check(s, r[SIRFA_RAIL_BOOST], "5 V LDO on without the boost");
+            break;
         default:
             check(s, r[SIRFA_RAIL_BOOST], "5 V LDO on without the boost");
             break;
         }
-    } else if (rail == SIRFA_RAIL_LDO1 || rail == SIRFA_RAIL_LDO4) {
+    } else if (!s->rail[rail]) {
+        return; /* already off */
+    } else if (rail == SIRFA_RAIL_LDO4) {
         check(s, !s->synth_on, "synthesizer supply off with SYN_CE high");
+        s->vco_off_at = s->time_us;
+        s->vco_charged = true;
+    } else if (rail == SIRFA_RAIL_LDO1 || rail == SIRFA_RAIL_BUCK) {
+        check(s, !s->synth_on, "synthesizer supply off with SYN_CE high");
+        check(s, s->rail_broken[rail] ||
+                     (!s->rail[SIRFA_RAIL_LDO4] &&
+                      (!s->vco_charged || s->time_us - s->vco_off_at >= VCO_DISCHARGE_US)),
+              "3V3_SYN off with 5V_VCO still charged");
     } else if (rail == SIRFA_RAIL_LDO2) {
+        check(s, s->rail_broken[rail] || !s->rail[SIRFA_RAIL_LDO3], "3V3_CTRL off before -2V5");
         check(s, s->tx_lines == 0U && s->rx_lines == 0U && !s->filter,
               "control line high without 3V3_CTRL");
     } else if (rail == SIRFA_RAIL_LDO3) {
@@ -159,7 +182,14 @@ static bool hal_rail_good(void *ctx, sirfa_rail_t rail)
 {
     sim_reader_t *s = ctx;
     check(s, rail != SIRFA_RAIL_BOOST && rail != SIRFA_RAIL_CPI, "rail without power-good");
-    return s->rail[rail] && !s->rail_broken[rail];
+    if (s->rail[rail] && !s->rail_risen[rail]) {
+        const uint32_t on_for = s->time_us - s->rail_on_at[rail];
+        s->rail_risen[rail] = on_for >= PG_RISE_US;
+        if (!s->rail_risen[rail]) {
+            return on_for < PG_STALE_US;
+        }
+    }
+    return !s->rail[rail] || !s->rail_broken[rail];
 }
 
 static void hal_detectors(void *ctx, bool on)

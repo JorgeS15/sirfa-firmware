@@ -16,8 +16,21 @@ static rf_state_t power_up(uint32_t idle_ms)
     return chain.state;
 }
 
+/* The signal, the 5 V and 6 V supplies and the control lines are off at once. The
+ * 3.3 V supplies wait for the discharge of 5V_VCO. */
 static bool all_off(void)
 {
+    const rf_state_t state = chain.state;
+    if (sim.rail[SIRFA_RAIL_LDO3] || sim.rail[SIRFA_RAIL_LDO4] || sim.rail[SIRFA_RAIL_LDO5] ||
+        sim.rail[SIRFA_RAIL_LDO6] || sim.rail[SIRFA_RAIL_CPI] || sim.rail[SIRFA_RAIL_BOOST]) {
+        return false;
+    }
+    for (int ms = 0; ms < 1300; ms++) {
+        sim.time_us += 1000U;
+        if (rf_chain_poll(&chain) != state) {
+            return false;
+        }
+    }
     for (int i = 0; i < SIRFA_RAIL_COUNT; i++) {
         if (sim.rail[i]) {
             return false;
@@ -113,6 +126,44 @@ static void test_supply_and_lock(void)
     CHECK_EQ(sim.violations, 0);
 }
 
+/* Off and on again at once: the start waits until the last supply is off. */
+static void test_quick_restart(void)
+{
+    sim_init(&sim, &hal);
+    CHECK_EQ(power_up(0), RF_READY);
+    const uint32_t off_at = sim.time_us;
+    rf_chain_off(&chain);
+    CHECK(!sim.rail[SIRFA_RAIL_LDO4] && sim.rail[SIRFA_RAIL_LDO1] && sim.rail[SIRFA_RAIL_BUCK]);
+    CHECK_EQ(rf_chain_on(&chain), SIRFA_OK);
+    rf_chain_off(&chain); /* does not start the wait again */
+    CHECK_EQ(rf_chain_on(&chain), SIRFA_OK);
+    while (sim.rail[SIRFA_RAIL_LDO1]) {
+        CHECK_EQ(rf_chain_poll(&chain), RF_POWERING);
+        CHECK(!sim.rail[SIRFA_RAIL_LDO4]);
+        sim.time_us += 100U;
+    }
+    const uint32_t waited = sim.time_us - off_at;
+    CHECK(waited >= 1200000U && waited < 1210000U);
+    for (int i = 0; i < 1000000 && chain.state == RF_POWERING; i++) {
+        rf_chain_poll(&chain);
+    }
+    CHECK_EQ(chain.state, RF_READY);
+    CHECK_EQ(sim.violations, 0);
+}
+
+/* A supply that failed goes off at once, without waiting for the discharge. */
+static void test_failed_rail_is_cut(void)
+{
+    sim_init(&sim, &hal);
+    CHECK_EQ(power_up(0), RF_READY);
+    sim.rail_broken[SIRFA_RAIL_LDO1] = true;
+    CHECK_EQ(rf_chain_poll(&chain), RF_FAULT);
+    CHECK(!sim.rail[SIRFA_RAIL_LDO1] && !sim.rail[SIRFA_RAIL_LDO4]);
+    CHECK(sim.rail[SIRFA_RAIL_LDO2]);
+    CHECK(all_off());
+    CHECK_EQ(sim.violations, 0);
+}
+
 static void test_idle(void)
 {
     sim_init(&sim, &hal);
@@ -154,6 +205,8 @@ int main(void)
     test_broken_rails();
     test_rails_lost_later();
     test_supply_and_lock();
+    test_quick_restart();
+    test_failed_rail_is_cut();
     test_idle();
     return CHECK_RESULT();
 }

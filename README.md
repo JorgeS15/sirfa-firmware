@@ -32,7 +32,7 @@ It is divided into four repositories:
 | `tests/` | PC tests |
 | `tools/` | `sirfa-sim`, and the script that makes the fonts |
 | `cmake/` | Toolchain and download of the libraries |
-| `docs/` | [Program of the board](docs/board.md), [touch screen](docs/screen.md), [serial protocol](docs/protocol.md) and [encrypted memory](docs/storage.md) of the tag profiles |
+| `docs/` | [Program of the board](docs/board.md), [power domains](docs/power.md), [touch screen](docs/screen.md), [serial protocol](docs/protocol.md) and [encrypted memory](docs/storage.md) of the tag profiles |
 
 `core/include/sirfa/hal.h` lists everything that `core` needs from the hardware. The board and the simulated reader each provide it.
 

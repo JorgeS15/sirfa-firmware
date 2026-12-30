@@ -31,7 +31,8 @@ typedef struct {
 
     uint32_t (*now_us)(void *ctx); /* free-running, wraps around */
 
-    /* Power. rail_good() is never called for BOOST or CPI. */
+    /* Power. rail_good() is never called for BOOST or CPI, and it only means
+     * something while the supply is on. */
     bool (*supply_ok)(void *ctx); /* jack present, or a USB-C source of 3 A */
     void (*rail_enable)(void *ctx, sirfa_rail_t rail, bool on);
     bool (*rail_good)(void *ctx, sirfa_rail_t rail);
