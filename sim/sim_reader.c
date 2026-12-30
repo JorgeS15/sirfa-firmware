@@ -7,7 +7,8 @@
 
 #define LOCK_US 3254U
 #define ADC_VREF 2.5
-/* Power-good of a regulator: high while it is off, low until the output is there. */
+/* Power-good of a regulator: it rises with the enable line, and then stays low until
+ * the output is there. */
 #define PG_STALE_US 50U
 #define PG_RISE_US 1500U
 #define VCO_FALL_US 1000000U /* 5V_VCO without a load, to 2.8 V */
@@ -189,7 +190,8 @@ static bool hal_rail_good(void *ctx, sirfa_rail_t rail)
             return on_for < PG_STALE_US;
         }
     }
-    return !s->rail[rail] || !s->rail_broken[rail];
+    /* The pull-up of the buck is always supplied. */
+    return s->rail[rail] ? !s->rail_broken[rail] : rail == SIRFA_RAIL_BUCK;
 }
 
 static void hal_detectors(void *ctx, bool on)
