@@ -1,6 +1,6 @@
 # Program of the board
 
-The folder `board` runs the measurement logic of `core` on the SIRFA_MB board, with an STM32H7B3ZIT6Q. It needs three signals that come after rev 0.8 of the board: JACK_DET_N, PWR_HOLD and PWR_OFF ([power.md](power.md#onoff-switch)).
+The folder `board` runs the measurement logic of `core` on the SIRFA_MB board (rev 0.9), with an STM32H7B3ZIT6Q.
 
 **Nothing here has run on hardware yet.** The code compiles for the MCU and its logic is tested on a PC with the simulated reader. The section [First start](#first-start) says what to check when the board exists.
 

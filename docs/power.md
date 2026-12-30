@@ -2,7 +2,7 @@
 
 The RF board is off most of the time, while the MCU of the motherboard stays on. This page lists every signal between the two, what the program does so that no signal feeds a circuit without supply, and what only the hardware can prevent.
 
-The nets come from the schematics SIRFA_MB rev 0.8 and SIRFA_RF rev 0.29, with the changes to the motherboard described under [ON/OFF switch](#onoff-switch) and [DC jack](#dc-jack), and the limits from the datasheet of each part. **Nothing here has been measured yet.**
+The nets come from the schematics SIRFA_MB rev 0.9 and SIRFA_RF rev 0.29, and the limits from the datasheet of each part. **Nothing here has been measured yet.**
 
 ## Domains
 
@@ -24,10 +24,11 @@ Pull-down resistors keep every enable line low while the MCU is without supply, 
 |---|---|---|---|
 | SYN_CE, CS, SCLK, SDIO | MCU / ADF4371, 3V3_SYN | Supply + 0.3 V | Low while 3V3_SYN is off. CE and CS go high after its power-good |
 | TX_ATT1-6, RX_ATT1-6 | MCU / HMC425A, 3V3_CTRL | Supply + 0.5 V | Low while 3V3_CTRL is off. 100 ohm in series |
-| FILT_SEL | MCU / ADRF5019, 3V3_CTRL | Supply + 0.3 V, 3 mA | Low while 3V3_CTRL is off. No resistor yet; the datasheet asks for 1 kohm |
+| FILT_SEL | MCU / ADRF5019, 3V3_CTRL | Supply + 0.3 V, 3 mA | Low while 3V3_CTRL is off. 1 kohm in series, as the datasheet asks, and 10 kohm pull-down on the side of the MCU |
 | DET_x_EN | I/O expander / AD8318, 5V_DET | Supply | Low while 5V_DET is off. 10 kohm pull-down |
 | SYN_MUXOUT, DET_x_VOUT, DET_x_TEMP | RF board / MCU | Does not apply: the MCU is on whenever the RF board is | Inputs of the MCU |
-| LDOx_PG, BUCK_PG | Regulators / +3V3_D | 22 V (LT3045), 7 V (TPS63020) | Open-drain, 100 kohm pull-up |
+| LDO1, 2, 4, 5 and 6_PG | Regulators / I/O expander | Does not apply | Open-drain, 100 kohm pull-up to the enable line of the same regulator |
+| LDO3_PG, BUCK_PG | Regulators / I/O expander, MCU | 22 V (LT3093), 7 V (TPS63020) | Open-drain, 100 kohm pull-up to +3V3_D |
 | BOOST_SYNC | MCU / LTC3122, VSYS | 6 V | The LTC3122 has supply whenever the MCU has |
 | JACK_DET_N, PWR_OFF | MOSFETs / MCU | Does not apply | Pull-ups to +3V3_D: no voltage while the MCU is off |
 | ILIM_x, USB_CCx | +3V3_AUX or USB / MCU | 4.0 V on FT pins | Resistors in series: 5.6 kohm or more |
@@ -44,7 +45,7 @@ Each step waits for the power-good line of the one before. BOOST and the charge 
 6. Detectors
 7. 6V_AMP, with the attenuators at maximum
 
-The power-good output of the LT3045 does not work while the regulator is off, and its pull-up is always supplied. The line can be high with no voltage at the output, so the program ignores it for the first 1 ms after it turns a supply on. For the same reason it cannot use these lines to find a voltage on a supply that should be off.
+The power-good output of the LT3045 does not work while the regulator is off, so its pull-up goes to the enable line and the signal is low until the regulator turns on. The pull-up rises together with the enable, before the output has any voltage, so the program ignores the signal for the first 1 ms. A low signal with the regulator off also says nothing about a voltage on its output.
 
 ## Turning off
 

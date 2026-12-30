@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.1] - 2026-12-30
+
+### Changed
+- The documentation and the simulator follow rev 0.9 of the motherboard: power-good pull-ups at the enable lines, resistors of FILT_SEL, and the circuits of the switch and of the jack.
+
 ## [0.12.0] - 2026-12-30
 
 ### Added

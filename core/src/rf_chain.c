@@ -10,8 +10,8 @@
 #define BLIND_RAIL_US 5000U
 #define LOCK_TIMEOUT_US 20000U
 /* The power-good output of the LT3045 does not work while the regulator is off
- * (datasheet, "Programmable Power Good"), and its pull-up is always supplied: the line
- * of a supply that has just been turned on can still be high. */
+ * (datasheet, "Programmable Power Good"), and its pull-up goes to the enable line: the
+ * signal can rise with the enable, before the output has any voltage. */
 #define POWER_GOOD_BLIND_US 1000U
 
 /* Supplies in the order they turn on. The synthesizer starts after LDO3 and the
