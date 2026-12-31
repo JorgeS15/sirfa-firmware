@@ -1,4 +1,4 @@
-/* Memory of the STM32H7B3ZI (datasheet DS13139, table 6). */
+/* Memory of the STM32H7A3ZI (datasheet DS13195, section 3.3). */
 ENTRY(Reset_Handler)
 
 MEMORY

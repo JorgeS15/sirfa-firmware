@@ -47,11 +47,11 @@ target_include_directories(vendor SYSTEM PUBLIC
     ${DEVICE}/Include
     ${cmsis_SOURCE_DIR}/CMSIS/Core/Include
     ${tinyusb_SOURCE_DIR}/src)
-target_compile_definitions(vendor PUBLIC STM32H7B3xxQ USE_HAL_DRIVER)
+target_compile_definitions(vendor PUBLIC STM32H7A3xxQ USE_HAL_DRIVER)
 target_compile_options(vendor PRIVATE -w)
 
 add_executable(sirfa-firmware
-    ${DEVICE}/Source/Templates/gcc/startup_stm32h7b3xxq.s
+    ${DEVICE}/Source/Templates/gcc/startup_stm32h7a3xxq.s
     src/analog.c
     src/clock.c
     src/device_key.c
@@ -80,7 +80,7 @@ target_include_directories(sirfa-firmware PRIVATE include)
 target_compile_definitions(sirfa-firmware PRIVATE SIRFA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(sirfa-firmware PRIVATE sirfa_core sirfa_ui vendor)
 
-set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/stm32h7b3zi.ld)
+set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/stm32h7a3zi.ld)
 target_link_options(sirfa-firmware PRIVATE
     -T${LINKER_SCRIPT}
     -Wl,-Map=$<TARGET_FILE_DIR:sirfa-firmware>/sirfa-firmware.map

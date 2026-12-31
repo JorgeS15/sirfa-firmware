@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.0] - 2026-12-31
+
+### Changed
+- The microcontroller is the STM32H7A3ZIT6Q instead of the STM32H7B3ZIT6Q: same pins and memory, without the blocks for AES and hash. The profiles are still encrypted, because the program already does it in software.
+
 ## [0.13.0] - 2026-12-31
 
 ### Changed
