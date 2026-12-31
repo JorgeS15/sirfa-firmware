@@ -10,7 +10,7 @@
 #define STORE_TAG_SIZE 16U
 #define STORE_MAX_BYTES (PROFILE_MAX_BYTES + STORE_NONCE_SIZE + STORE_TAG_SIZE)
 
-/* AES-GCM and random numbers: the CRYP and RNG blocks of the MCU. The key never
+/* AES-GCM and random numbers, the last ones from the RNG block of the MCU. The key never
  * leaves this interface. */
 typedef struct {
     void *ctx;

@@ -50,7 +50,7 @@ The touch controller GT911 shares the I2C1 bus with the I/O expander. `touch.c` 
 
 | Value | Source |
 |---|---|
-| Pins | Schematic SIRFA_MB rev 0.9 and datasheet DS13139 |
+| Pins | Schematic SIRFA_MB rev 0.9 and datasheet DS13195 |
 | Brightness: more duty cycle, less light. DISP high turns the light on | Waveshare schematic of the module |
 | Reset and address 0x5D of the touch controller | GT911 datasheet, page 10 |
 | Touch registers | GT911 Programming Guide, Rev. 10 |

@@ -1,4 +1,4 @@
-# GNU Arm Embedded toolchain, for the Cortex-M7 of the STM32H7B3.
+# GNU Arm Embedded toolchain, for the Cortex-M7 of the STM32H7A3.
 # arm-none-eabi-gcc must be in the PATH, or in the folder ARM_TOOLCHAIN_BIN.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)

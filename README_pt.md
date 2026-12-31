@@ -4,7 +4,7 @@
 
 O **SIRFA** (*Sistema de Interrogação por Radiofrequência para Autenticação*) é um leitor portátil que autentica produtos pela sua resposta espectral. Emite um tom de cada vez entre **4 e 8 GHz** por uma antena e mede a potência recebida numa segunda antena.
 
-Este repositório contém o programa do microcontrolador STM32H7B3 da placa-mãe e um leitor simulado que corre num PC.
+Este repositório contém o programa do microcontrolador STM32H7A3 da placa-mãe e um leitor simulado que corre num PC.
 
 **[Experimentar o simulador do leitor](https://jorges15.github.io/sirfa-firmware/)** no browser, com o ecrã e a lógica reais do firmware.
 
@@ -26,7 +26,7 @@ Está dividido em quatro repositórios:
 | Pasta | Conteúdo |
 |---|---|
 | `core/` | Lógica de medição, sem qualquer acesso ao hardware |
-| `board/` | Programa do STM32H7B3: drivers, interrupções e linker script |
+| `board/` | Programa do STM32H7A3: drivers, interrupções e linker script |
 | `ui/` | Ecrã tátil, em inglês e português |
 | `sim/` | Leitor simulado, com relógio virtual e verificação da sequência de alimentação |
 | `tests/` | Testes no PC |
@@ -81,7 +81,7 @@ cmake --preset board
 cmake --build --preset board
 ```
 
-Se o `arm-none-eabi-gcc` não estiver no PATH, definir a variável de ambiente `ARM_TOOLCHAIN_BIN` com a pasta onde está. No VS Code, escolher o preset "Board: firmware for the STM32H7B3".
+Se o `arm-none-eabi-gcc` não estiver no PATH, definir a variável de ambiente `ARM_TOOLCHAIN_BIN` com a pasta onde está. No VS Code, escolher o preset "Board: firmware for the STM32H7A3".
 
 O resultado são os ficheiros `sirfa-firmware.elf`, `.bin` e `.hex` em `build/board/board`. Cada pull request também os tem, nos artefactos das verificações. Programar o `.hex` com o STM32CubeProgrammer e um ST-LINK, **sem apagamento total do chip**, que eliminaria a chave dos perfis guardados.
 

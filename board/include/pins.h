@@ -1,5 +1,5 @@
-/* Pins of the STM32H7B3ZIT6Q, from the schematic SIRFA_MB rev 0.9. The names are
- * the nets of the schematic. Alternate functions: datasheet DS13139, tables 8 to 14. */
+/* Pins of the STM32H7A3ZIT6Q, from the schematic SIRFA_MB rev 0.9. The names are
+ * the nets of the schematic. Alternate functions: datasheet DS13195, tables 8 to 14. */
 #ifndef PINS_H
 #define PINS_H
 

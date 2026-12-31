@@ -26,7 +26,7 @@ AES-GCM encrypts the profile and also detects any change to it. The tag covers t
 
 The code is AES-256-GCM in software (`core/src/aes_gcm.c`), the same on the board and on the PC, and it is checked against OpenSSL. The simulated reader uses a public key.
 
-The STM32H7B3 also has two blocks for AES. CRYP supports AES-GCM and can replace the software later, which would make Identify faster with many profiles. OTFDEC decrypts the external memory in real time, but with AES-128 in counter mode, which does not detect changes, so it does not fit.
+The STM32H7A3 has no block for AES. The STM32H7B3 has the same pins and adds CRYP, which supports AES-GCM: it could replace the software if Identify is too slow with many profiles.
 
 ## Key
 

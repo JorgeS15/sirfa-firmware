@@ -1,4 +1,4 @@
-/* TinyUSB: one CDC port, full speed, on the only USB block of the STM32H7B3. */
+/* TinyUSB: one CDC port, full speed, on the only USB block of the STM32H7A3. */
 #ifndef TUSB_CONFIG_H
 #define TUSB_CONFIG_H
 
