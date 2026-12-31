@@ -20,7 +20,7 @@ main.c                        start, watchdog, main loop
    │  └─ analog.c             detectors and CC lines, ADC1 and ADC2
    ├─ power_switch.c           ON/OFF switch
    ├─ storage.c               sirfa/store.h for this board, and the settings
-   │  ├─ nor_flash.c          MX25LM51245G
+   │  ├─ nor_flash.c          W25Q256JV
    │  └─ device_key.c         key of the profiles, random numbers
    └─ usb_serial.c            serial port for the PC
 ```
@@ -65,8 +65,8 @@ The 25 MHz oscillator feeds the three PLLs. `clock.c` has the values.
 | Internal flash, last 8 kB (0x081FE000) | Key of the profiles |
 | DTCM, 128 kB | Stack, and the strip that LVGL draws (64 kB) |
 | AXI SRAM, 1 MB | Variables, heap (32 kB), memory of LVGL (64 kB) and one image of the display (768 kB) |
-| External flash, sectors 0 to 15999 | Profiles, one in each sector |
-| External flash, sectors 16382 and 16383 | Two copies of the settings |
+| External flash, sectors 0 to 7999 | Profiles, one in each sector |
+| External flash, sectors 8190 and 8191 | Two copies of the settings |
 
 A full erase of the MCU also erases the key. The profiles in the external flash can then never be read again.
 
@@ -98,7 +98,7 @@ Use a current-limited supply. Turn the reader on before connecting the programme
 2. The PC finds the serial port, and `HELLO` answers.
 3. All the regulators are off, and `RF ON` turns them on one by one. A fault names the one that failed. Then do the [measurements of the supplies](power.md#to-measure-on-the-first-board).
 4. The ADF4371 locks on a manual tone. Check the frequency and level at the output.
-5. The external flash answers: `PROFILES` returns `slots=16000` (0 if the flash or the key failed), and a registered tag is still there after a power cycle.
+5. The external flash answers: `PROFILES` returns `slots=8000` (0 if the flash or the key failed), and a registered tag is still there after a power cycle.
 6. The detectors give stable readings. Compare them with a known power.
 7. The display shows Home without flicker or shifted lines, and the buttons answer where they are drawn. [screen.md](screen.md) has the values to confirm.
 8. Turn the switch off with the RF chain on: the display stays on for about 1 second and the reader goes off.

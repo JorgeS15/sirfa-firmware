@@ -57,7 +57,7 @@
 #define PINS_ANALOG_C GPIOC, (GPIO_PIN_1 | GPIO_PIN_4)
 #define PINS_ANALOG_F GPIOF, GPIO_PIN_11
 
-/* ---- Flash MX25LM51245G on OCTOSPIM port 1 ---- */
+/* ---- Flash W25Q256JV on OCTOSPIM port 1 ---- */
 #define PIN_OSPI_CLK GPIOB, GPIO_PIN_2                                         /* AF9 */
 #define PIN_OSPI_NCS GPIOG, GPIO_PIN_6                                         /* AF10 */
 #define PINS_OSPI_IO_LOW GPIOF, (GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8 | GPIO_PIN_9) /* AF10 */
