@@ -4,9 +4,9 @@
 
 #include "sirfa/store.h"
 
-/* The MX25LM51245G has 16384 sectors of 4 kB. The last 384 (1.5 MB) stay free for
+/* The W25Q256JV has 8192 sectors of 4 kB. The last 192 (768 kB) stay free for
  * settings, calibration and images. */
-#define SIM_STORE_SLOTS 16000U
+#define SIM_STORE_SLOTS 8000U
 
 typedef struct {
     uint8_t *sector[SIM_STORE_SLOTS]; /* NULL = erased */

@@ -121,7 +121,7 @@ static void test_simple_commands(void)
     CHECK(answers("TONE TX 5000000000", "ERR state\n"));
     CHECK(answers("SWEEP TX 4000000000 8000000000 10000000", "ERR arg\n"));
     CHECK(answers("VERIFY 0", "ERR data\n"));
-    CHECK(answers("VERIFY 16000", "ERR data\n"));
+    CHECK(answers("VERIFY 8000", "ERR data\n"));
     CHECK(answers("DELETE 0", "ERR data\n"));
     CHECK(answers("DELETE 4294967296", "ERR arg\n"));
     CHECK(answers("RF", "ERR arg\n"));
@@ -200,7 +200,7 @@ static void test_measurements(void)
     send("VERIFY 0");
     CHECK(wait_for("*DONE verify fail ncc="));
 
-    CHECK(answers("PROFILES", "OK slots=16000\n"));
+    CHECK(answers("PROFILES", "OK slots=8000\n"));
     CHECK(answers("PROFILE 0", "ERR state\n")); /* one list at a time */
     CHECK(wait_for("*END\n"));
     CHECK(strstr(out, "*PROFILE 0 401 4000000000 10000000 this Tag number 1\n") != NULL);

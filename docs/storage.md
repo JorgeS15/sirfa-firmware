@@ -1,6 +1,6 @@
 # Memory of the tag profiles
 
-Each profile takes one sector of 4 kB of the external flash (MX25LM51245G, 64 MB). The largest profile, with 2001 points, takes 4094 bytes. The flash has 16384 sectors. The first 16000 are for profiles. The last two hold the settings, and the rest is free.
+Each profile takes one sector of 4 kB of the external flash (W25Q256JV, 32 MB). The largest profile, with 2001 points, takes 4094 bytes. The flash has 8192 sectors. The first 8000 are for profiles. The last two hold the settings, and the rest is free.
 
 | Offset | Size | Content | Encrypted |
 |---|---|---|---|

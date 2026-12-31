@@ -4,8 +4,8 @@
 
 /* External flash, in sectors of 4 kB: profiles first, settings in the last two. */
 #define PROFILE_FIRST_SECTOR 0U
-#define PROFILE_SECTORS 16000U
-#define SETTINGS_FIRST_SECTOR 16382U
+#define PROFILE_SECTORS 8000U
+#define SETTINGS_FIRST_SECTOR 8190U
 #define SETTINGS_SECTORS 2U
 
 /* Internal flash: the last sector of 8 kB, which the linker script leaves out of the

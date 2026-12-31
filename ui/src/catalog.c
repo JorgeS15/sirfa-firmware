@@ -2,7 +2,7 @@
 
 #include "lvgl.h"
 
-#define MAX_SLOTS 16384U
+#define MAX_SLOTS 8192U
 #define SLOTS_PER_CALL 2048U
 
 static uint8_t used[MAX_SLOTS / 8U];

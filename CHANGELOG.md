@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.0] - 2026-12-31
+
+### Changed
+- The external flash is the W25Q256JV (32 MB) instead of the MX25LM51245G (64 MB). The memory now holds 8000 profiles instead of 16000, on the board and in the simulator, and the settings move to sectors 8190 and 8191.
+
 ## [0.12.1] - 2026-12-30
 
 ### Changed

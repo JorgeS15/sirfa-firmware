@@ -1,6 +1,6 @@
 /* The chip stays in the mode it has after a reset: plain SPI, one bit at a time, at
- * 70 MHz. A profile takes 0.5 ms to read. The eight lines are connected, so the octal
- * mode can come later if that time matters. Commands: datasheet, tables 6 to 9. */
+ * 70 MHz. A profile takes 0.5 ms to read. IO2 and IO3 are connected, so the quad mode
+ * can come later if that time matters. */
 #include "nor_flash.h"
 
 #include "gpio.h"
@@ -8,19 +8,19 @@
 #define CMD_WRITE_ENABLE 0x06U
 #define CMD_READ_STATUS 0x05U
 #define CMD_READ_ID 0x9FU
-#define CMD_FAST_READ 0x0CU   /* FAST_READ4B, 8 dummy cycles */
-#define CMD_PAGE_PROGRAM 0x12U /* PP4B */
-#define CMD_SECTOR_ERASE 0x21U /* SE4B */
+#define CMD_FAST_READ 0x0CU   /* fast read, 8 dummy cycles */
+#define CMD_PAGE_PROGRAM 0x12U
+#define CMD_SECTOR_ERASE 0x21U /* 4 kB */
 
 #define STATUS_WIP 0x01U /* busy */
 #define STATUS_WEL 0x02U /* write enabled */
 
 #define PAGE_SIZE 256U
 #define TRANSFER_MS 50U
-#define PROGRAM_MS 5U /* 0.75 ms at most */
+#define PROGRAM_MS 5U /* 3 ms at most */
 #define ERASE_MS 500U /* 400 ms at most */
 
-static const uint8_t expected_id[3] = {0xC2, 0x85, 0x3A};
+static const uint8_t expected_id[3] = {0xEF, 0x40, 0x19};
 
 static OSPI_HandleTypeDef flash;
 static bool ready;
@@ -100,8 +100,8 @@ bool nor_flash_init(void)
         .Instance = OCTOSPI1,
         .Init = {.FifoThreshold = 4,
                  .DualQuad = HAL_OSPI_DUALQUAD_DISABLE,
-                 .MemoryType = HAL_OSPI_MEMTYPE_MACRONIX,
-                 .DeviceSize = 26, /* 2^26 bytes */
+                 .MemoryType = HAL_OSPI_MEMTYPE_MICRON,
+                 .DeviceSize = 25, /* 2^25 bytes */
                  .ChipSelectHighTime = 4,
                  .FreeRunningClock = HAL_OSPI_FREERUNCLK_DISABLE,
                  .ClockMode = HAL_OSPI_CLOCK_MODE_0,

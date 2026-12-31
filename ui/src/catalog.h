@@ -5,7 +5,7 @@
 #include "sirfa/store.h"
 
 /* Looks at some slots each time, and starts again when the memory changes. The first
- * look at 16000 slots is spread over many calls. True while it is complete. */
+ * look at 8000 slots is spread over many calls. True while it is complete. */
 bool catalog_poll(sirfa_store_t *store);
 
 uint32_t catalog_count(void);
