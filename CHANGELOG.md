@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0] - 2027-01-01
+
+### Changed
+- The program follows rev 0.16 of the motherboard, where the boost converter (LTC3122) sets its own frequency, 1 MHz. PC8 is free.
+
+### Removed
+- The 1 MHz clock BOOST_SYNC. Its 3.3 V level was below what the LTC3122 guarantees to read as high.
+
 ## [0.14.0] - 2026-12-31
 
 ### Changed

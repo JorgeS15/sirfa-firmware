@@ -1,6 +1,6 @@
 # Program of the board
 
-The folder `board` runs the measurement logic of `core` on the SIRFA_MB board (rev 0.9), with an STM32H7A3ZIT6Q.
+The folder `board` runs the measurement logic of `core` on the SIRFA_MB board (rev 0.16), with an STM32H7A3ZIT6Q.
 
 **Nothing here has run on hardware yet.** The code compiles for the MCU and its logic is tested on a PC with the simulated reader. The section [First start](#first-start) says what to check when the board exists.
 
@@ -55,7 +55,6 @@ The 25 MHz oscillator feeds the three PLLs. `clock.c` has the values.
 | Pixels of the display | 25.3 MHz |
 | External flash | 70 MHz |
 | I2C1 | just below 400 kHz |
-| BOOST_SYNC | 1 MHz |
 
 ## Memory
 
@@ -94,7 +93,7 @@ CMake downloads them at the versions fixed in `board/CMakeLists.txt` and `ui/CMa
 
 Use a current-limited supply. Turn the reader on before connecting the programmer ([why](power.md#what-only-the-hardware-can-prevent)). In this order:
 
-1. The program starts: `SysTick` counts and the clock is right (BOOST_SYNC, PC8, gives 1 MHz).
+1. The program starts: `SysTick` counts and the clock is right (the pixel clock of the display gives 25.3 MHz).
 2. The PC finds the serial port, and `HELLO` answers.
 3. All the regulators are off, and `RF ON` turns them on one by one. A fault names the one that failed. Then do the [measurements of the supplies](power.md#to-measure-on-the-first-board).
 4. The ADF4371 locks on a manual tone. Check the frequency and level at the output.

@@ -9,24 +9,6 @@
 
 /* ---- Supplies ---- */
 
-#define BOOST_SYNC_HZ 1000000U
-
-/* TIM3 channel 3 at 1 MHz, half of the time high. The boost runs at 0.89 MHz without
- * it, so the clock can start before the boost. */
-static void boost_sync_init(void)
-{
-    __HAL_RCC_TIM3_CLK_ENABLE();
-    const uint32_t period = 2U * HAL_RCC_GetPCLK1Freq() / BOOST_SYNC_HZ;
-    TIM3->PSC = 0;
-    TIM3->ARR = period - 1U;
-    TIM3->CCR3 = period / 2U;
-    TIM3->CCMR2 = (6U << TIM_CCMR2_OC3M_Pos) | TIM_CCMR2_OC3PE; /* PWM mode 1 */
-    TIM3->CCER = TIM_CCER_CC3E;
-    TIM3->EGR = TIM_EGR_UG;
-    TIM3->CR1 = TIM_CR1_ARPE | TIM_CR1_CEN;
-    gpio_alternate(PIN_BOOST_SYNC, GPIO_AF2_TIM3, GPIO_SPEED_FREQ_LOW);
-}
-
 static bool hal_supply_ok(void *ctx)
 {
     (void)ctx;
@@ -159,7 +141,6 @@ void reader_hal_init(sirfa_hal_t *hal)
     /* If it does not answer, no regulator reports power-good and the RF chain
      * stops with that fault. */
     (void)expander_init();
-    boost_sync_init();
     analog_init();
     supply_init();
 

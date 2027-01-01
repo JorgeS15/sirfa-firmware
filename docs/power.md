@@ -2,7 +2,7 @@
 
 The RF board is off most of the time, while the MCU of the motherboard stays on. This page lists every signal between the two, what the program does so that no signal feeds a circuit without supply, and what only the hardware can prevent.
 
-The nets come from the schematics SIRFA_MB rev 0.9 and SIRFA_RF rev 0.29, and the limits from the datasheet of each part. **Nothing here has been measured yet.**
+The nets come from the schematics SIRFA_MB rev 0.16 and SIRFA_RF rev 0.29, and the limits from the datasheet of each part. **Nothing here has been measured yet.**
 
 ## Domains
 
@@ -29,7 +29,6 @@ Pull-down resistors keep every enable line low while the MCU is without supply, 
 | SYN_MUXOUT, DET_x_VOUT, DET_x_TEMP | RF board / MCU | Does not apply: the MCU is on whenever the RF board is | Inputs of the MCU |
 | LDO1, 2, 4, 5 and 6_PG | Regulators / I/O expander | Does not apply | Open-drain, 100 kohm pull-up to the enable line of the same regulator |
 | LDO3_PG, BUCK_PG | Regulators / I/O expander, MCU | 22 V (LT3093), 7 V (TPS63020) | Open-drain, 100 kohm pull-up to +3V3_D |
-| BOOST_SYNC | MCU / LTC3122, VSYS | 6 V | The LTC3122 has supply whenever the MCU has |
 | JACK_DET_N, PWR_OFF | MOSFETs / MCU | Does not apply | Pull-ups to +3V3_D: no voltage while the MCU is off |
 | ILIM_x, USB_CCx | +3V3_AUX or USB / MCU | 4.0 V on FT pins | Resistors in series: 5.6 kohm or more |
 
